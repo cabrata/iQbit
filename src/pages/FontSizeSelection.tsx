@@ -1,6 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useIsLargeScreen } from "../utils/screenSize";
-import PageHeader from "../components/PageHeader";
 import {
   Button,
   Flex,
@@ -33,8 +31,7 @@ const amounts = {
   Huge: 200,
 };
 
-const FontSizeSelection = (props: FontSizeSelectionProps) => {
-  const isLarge = useIsLargeScreen();
+const FontSizeSelection = (_props: FontSizeSelectionProps) => {
   const { scale, setScale } = useFontSizeContext();
 
   const wantsCustom = useDisclosure();
@@ -74,7 +71,6 @@ const FontSizeSelection = (props: FontSizeSelectionProps) => {
 
   return (
     <>
-      {isLarge && <PageHeader title={"Font Size"} />}
       <Flex flexDirection={"column"} gap={5}>
         <FormControl>
           <Flex justifyContent={"space-between"}>

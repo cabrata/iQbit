@@ -1,55 +1,49 @@
 import React from "react";
-import {
-  Box,
-  Button,
-  Flex,
-  SimpleGrid,
-  useColorModeValue,
-} from "@chakra-ui/react";
-import { GlassContainer } from "./GlassContainer";
+import { Text, useColorModeValue } from "@chakra-ui/react";
+import { LiquidGlassTrack } from "./LiquidGlassTrack";
 
 export interface SegmentedPickerProps {
   options: string[];
   selected: number;
   onSelect: (index: number) => void;
+  ariaLabel?: string;
 }
 
-const SegmentedPicker = (props: SegmentedPickerProps) => {
+const SegmentedPicker = ({
+  options,
+  selected,
+  onSelect,
+  ariaLabel = "View options",
+}: SegmentedPickerProps) => {
+  const activeColor = useColorModeValue("#111827", "#FFFFFF");
+  const inactiveColor = useColorModeValue("#4B5563", "#D1D5DB");
+
   return (
-    <GlassContainer
-      noTint
-      rounded={9999999}
-      p={2}
-      mt={3}
-      mb={5}
-      position={"sticky"}
-      top={"max(5px, env(safe-area-inset-top))"}
-      zIndex={2}
-    >
-      <SimpleGrid columns={props.options.length} rounded={"lg"}>
-        {props.options.map((option, index) => (
-          <Flex
-            alignItems={"center"}
-            justifyContent={"center"}
-            key={option}
-            pos={"relative"}
+    <LiquidGlassTrack
+      ariaLabel={ariaLabel}
+      selectedIndex={selected}
+      onSelect={onSelect}
+      compact
+      minItemHeight={40}
+      w="100%"
+      maxW="100%"
+      items={options.map((option) => ({
+        key: option,
+        label: option,
+        content: ({ isActive }) => (
+          <Text
+            as="span"
+            fontSize="sm"
+            fontWeight={isActive ? 600 : 500}
+            color={isActive ? activeColor : inactiveColor}
+            noOfLines={1}
+            whiteSpace="nowrap"
           >
-            {index === props.selected && (
-              <GlassContainer
-                pos={"absolute"}
-                width={"calc(100% - 2px)"}
-                height={"calc(100% - 2px)"}
-                rounded={9999999}
-                zIndex={0}
-              />
-            )}
-            <Button onClick={() => props.onSelect(index)} variant={"unstyled"}>
-              {option}
-            </Button>
-          </Flex>
-        ))}
-      </SimpleGrid>
-    </GlassContainer>
+            {option}
+          </Text>
+        ),
+      }))}
+    />
   );
 };
 

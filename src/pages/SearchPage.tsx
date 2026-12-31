@@ -7,7 +7,6 @@ import {
   ButtonProps,
   Flex,
   Heading,
-  LightMode,
   Text,
   useColorModeValue,
 } from "@chakra-ui/react";
@@ -46,53 +45,59 @@ export const providers: { [i in ProviderKeys]: Provider } = {
   TPB: {
     logo: <TpbLogo />,
     name: "PirateBay",
-    categories: ["Video", "Audio", "Applications", "Games", "Porn", "Other"],
+    categories: ["Video", "Audio", "Applications", "Games", "Other"],
   },
 };
 
-const ProviderButton = (
-  props: ButtonProps & {
-    isSelected: boolean;
-    small?: boolean;
-    experimental?: boolean;
-  }
-) => {
-  const backgroundColor = useColorModeValue("white", {
-    base: "gray.900",
-    lg: "black",
-  });
+const ProviderButton = ({
+  isSelected,
+  small,
+  experimental,
+  children,
+  ...props
+}: ButtonProps & {
+  isSelected: boolean;
+  small?: boolean;
+  experimental?: boolean;
+}) => {
+  const bg = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.14)"
+  );
 
   return (
     <Button
-      overflow={"hidden"}
-      position={"relative"}
-      backgroundColor={backgroundColor}
-      variant={"ghost"}
-      shadow={"lg"}
-      onClick={props.onClick}
-      py={props.small ? 3 : 3}
-      minHeight={props.small ? 12 : 16}
-      border={"solid 3px white"}
-      borderColor={props.isSelected ? "blue.500" : backgroundColor}
-      rounded={"xl"}
-      _hover={{ backgroundColor: backgroundColor, shadow: "xl" }}
-      _focus={{
-        backgroundColor: backgroundColor,
-      }}
+      overflow="hidden"
+      position="relative"
+      bg={bg}
+      variant="ghost"
+      py={small ? 2 : 3}
+      px={4}
+      minH={small ? "40px" : "56px"}
+      border="2px solid"
+      borderColor={isSelected ? "blue.500" : borderColor}
+      borderRadius="12px"
+      _hover={{ borderColor: "blue.500" }}
+      flexShrink={0}
+      {...props}
     >
-      {props.children}
-      {props.experimental && (
-        <LightMode>
-          <Text
-            w={"100%"}
-            fontSize={"xs"}
-            position={"absolute"}
-            bottom={0}
-            bgColor={"blue.500"}
-          >
-            EXPERIMENTAL
-          </Text>
-        </LightMode>
+      {children}
+      {experimental && (
+        <Text
+          as="span"
+          w="100%"
+          fontSize="10px"
+          fontWeight={700}
+          position="absolute"
+          bottom={0}
+          left={0}
+          bg="blue.500"
+          color="white"
+          lineHeight="1.3"
+        >
+          Beta
+        </Text>
       )}
     </Button>
   );
@@ -100,6 +105,7 @@ const ProviderButton = (
 
 const SearchPage = () => {
   const location = useLocation();
+  const mutedColor = useColorModeValue("#5B616E", "#A1A7B3");
 
   const [selectedProvider, setSelectedProvider] = useState<ProviderKeys>(
     (location?.state as any)?.provider || "YTS"
@@ -132,73 +138,61 @@ const SearchPage = () => {
   const filterState = useFilterState();
 
   return (
-    <>
-      <PageHeader title={"Search"} />
-      <Text color={"gray.500"} mb={5}>
-        Warning: Be sure to comply with your country's copyright laws when
-        downloading torrents from any of these search engines.
-      </Text>
-      <Heading size={"md"} mb={3}>
-        Select Search Provider
+    <Box w="100%" minW={0}>
+      <PageHeader
+        title="Search"
+        subtitle="Ensure downloads comply with local copyright laws"
+      />
+
+      <Heading as="h2" size="xs" color={mutedColor} mb={2.5}>
+        Search Provider
       </Heading>
       <Flex
         mb={3}
-        gap={3}
-        overflowX={"auto"}
-        mx={-5}
-        pl={5}
-        className={"no-scrollbar"}
+        gap={2.5}
+        overflowX="auto"
+        pb={1}
+        className="no-scrollbar"
       >
-        <Flex
-          w={{ base: "max-content", lg: "100%" }}
-          gap={3}
-          pr={{ base: 5, lg: 0 }}
-          wrap={{ base: "nowrap", lg: "wrap" }}
-        >
-          {Object.entries(providers)
-            .filter((provider) =>
-              provider[1].name === "Plugins" ? !!plugins?.length : true
-            )
-            .map(([key, value]) => (
-              <ProviderButton
-                key={key}
-                isSelected={key === selectedProvider && !pluginsLoading}
-                onClick={() => setSelectedProvider(key as ProviderKeys)}
-                experimental={value.experimental}
-              >
-                {value.logo}
-              </ProviderButton>
-            ))}
-        </Flex>
+        {Object.entries(providers)
+          .filter((provider) =>
+            provider[1].name === "Plugins" ? Boolean(plugins?.length) : true
+          )
+          .map(([key, value]) => (
+            <ProviderButton
+              key={key}
+              isSelected={key === selectedProvider && !pluginsLoading}
+              onClick={() => setSelectedProvider(key as ProviderKeys)}
+              experimental={value.experimental}
+              aria-label={`Use ${value.name} search provider`}
+            >
+              {value.logo}
+            </ProviderButton>
+          ))}
       </Flex>
+
       {providers[selectedProvider].categories.length > 1 && (
         <Flex
-          gap={3}
-          overflowX={"auto"}
-          mx={-5}
-          pl={5}
-          className={"no-scrollbar"}
+          gap={2}
+          overflowX="auto"
+          pb={1}
+          mb={3}
+          className="no-scrollbar"
         >
-          <Flex
-            w={{ base: "max-content", lg: "100%" }}
-            gap={3}
-            pr={{ base: 5, lg: 0 }}
-            wrap={{ base: "nowrap", lg: "wrap" }}
-          >
-            {providers[selectedProvider].categories.map((item, key) => (
-              <ProviderButton
-                key={key}
-                isSelected={key === selectedCategory}
-                onClick={() => setSelectedCategory(key)}
-                small
-              >
-                {item}
-              </ProviderButton>
-            ))}
-          </Flex>
+          {providers[selectedProvider].categories.map((item, key) => (
+            <ProviderButton
+              key={item}
+              isSelected={key === selectedCategory}
+              onClick={() => setSelectedCategory(key)}
+              small
+            >
+              {item}
+            </ProviderButton>
+          ))}
         </Flex>
       )}
-      <Box mt={4}>
+
+      <Box mt={3}>
         {selectedProvider === "YTS" && (
           <YTSSearch
             category={providers[selectedProvider].categories[selectedCategory]}
@@ -226,7 +220,7 @@ const SearchPage = () => {
           />
         )}
       </Box>
-    </>
+    </Box>
   );
 };
 

@@ -2,15 +2,15 @@ import React from "react";
 import {
   Button,
   Flex,
+  IconButton,
   Input,
+  InputGroup,
+  InputLeftElement,
   InputProps,
-  LightMode,
+  InputRightElement,
   useColorModeValue,
 } from "@chakra-ui/react";
-import { IoSearch } from "react-icons/io5";
-import { useIsLargeScreen } from "../../utils/screenSize";
-import { useIsPWA } from "../../hooks/useIsPWA";
-import { GlassContainer } from "../GlassContainer";
+import { IoClose, IoSearch } from "react-icons/io5";
 
 export interface IosSearchProps extends InputProps {
   onSearch: () => void;
@@ -18,50 +18,69 @@ export interface IosSearchProps extends InputProps {
   startStop?: boolean;
 }
 
-const IosSearch = ({ onSearch, isLoading, ...props }: IosSearchProps) => {
-  const isLarge = useIsLargeScreen();
-  const inputBg = useColorModeValue("white", "gray.900");
-  const isPWA = useIsPWA();
+const IosSearch = ({ onSearch, isLoading, startStop, value, onChange, ...props }: IosSearchProps) => {
+  const inputBg = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.16)",
+    "rgba(255, 255, 255, 0.14)"
+  );
+  const mutedColor = useColorModeValue("#5B616E", "#A1A7B3");
+  const hasValue = Boolean(value && String(value).length > 0);
 
   return (
     <Flex
-      zIndex={100}
-      py={{ base: 2, lg: 5 }}
-      position={"sticky"}
-      top={{ base: isPWA ? "env(safe-area-inset-top)" : 0, lg: -7 }}
-      as={"form"}
-      gap={3}
-      width={isLarge ? "calc(100% + (var(--chakra-space-5)) * 2)" : "100vw"}
-      px={5}
+      as="form"
+      w="100%"
+      gap={2.5}
+      alignItems="center"
       onSubmit={(e) => {
         e.preventDefault();
-        onSearch();
-        window.blur();
+        if (hasValue || isLoading) {
+          onSearch();
+        }
       }}
     >
-      <GlassContainer>
+      <InputGroup flex={1} minW={0} size="md">
+        <InputLeftElement pointerEvents="none" color={mutedColor}>
+          <IoSearch size={18} aria-hidden="true" />
+        </InputLeftElement>
         <Input
-          width={"100%"}
-          bgColor={inputBg}
+          bg={inputBg}
+          border="1px solid"
+          borderColor={borderColor}
+          borderRadius="12px"
+          value={value}
+          onChange={onChange}
+          aria-label={props.placeholder || "Search"}
           {...props}
-          border={"none"}
-          background={"none"}
-          backgroundColor={"none"}
         />
-      </GlassContainer>
-      <LightMode>
-        <Button
-          disabled={props.value === ""}
-          onClick={onSearch}
-          isLoading={isLoading}
-          isDisabled={isLoading}
-          leftIcon={<IoSearch size={20} />}
-          colorScheme={"blue"}
-          px={8}
-        >
-          {props.startStop && isLoading ? "Stop" : "Search"}
-        </Button>
-      </LightMode>
+        {hasValue && onChange && (
+          <InputRightElement>
+            <IconButton
+              aria-label="Clear search query"
+              icon={<IoClose size={16} />}
+              size="xs"
+              variant="ghost"
+              onClick={() =>
+                onChange({ target: { value: "" } } as React.ChangeEvent<HTMLInputElement>)
+              }
+            />
+          </InputRightElement>
+        )}
+      </InputGroup>
+      <Button
+        type="submit"
+        isDisabled={!hasValue && !startStop}
+        isLoading={isLoading}
+        leftIcon={<IoSearch size={18} />}
+        colorScheme="blue"
+        px={{ base: 4, md: 6 }}
+        minH="40px"
+        borderRadius="12px"
+        flexShrink={0}
+      >
+        {startStop && isLoading ? "Stop" : "Search"}
+      </Button>
     </Flex>
   );
 };

@@ -54,6 +54,7 @@ export const TorrTorrentInfoStates = [
   "checkingResumeData",
   "moving",
   "stoppedUP",
+  "stoppedDL",
   "unknown",
 ] as const;
 export type TorrTorrentInfoStateUnion = typeof TorrTorrentInfoStates[number];
@@ -110,18 +111,218 @@ export type TorrTorrentInfo = {
   ratio: number;
 };
 
+export type TorrTorrentProperties = {
+  save_path: string;
+  creation_date: number;
+  piece_size: number;
+  comment: string;
+  total_wasted: number;
+  total_uploaded: number;
+  total_uploaded_session: number;
+  total_downloaded: number;
+  total_downloaded_session: number;
+  up_limit: number;
+  dl_limit: number;
+  time_elapsed: number;
+  seeding_time: number;
+  nb_connections: number;
+  nb_connections_limit: number;
+  share_ratio: number;
+  addition_date: number;
+  completion_date: number;
+  created_by: string;
+  dl_speed_avg: number;
+  dl_speed: number;
+  eta: number;
+  last_seen: number;
+  peers: number;
+  peers_total: number;
+  pieces_have: number;
+  pieces_num: number;
+  reannounce: number;
+  seeds: number;
+  seeds_total: number;
+  total_size: number;
+  up_speed_avg: number;
+  up_speed: number;
+  isPrivate?: boolean;
+};
+
+export type TorrTorrentFile = {
+  index: number;
+  name: string;
+  size: number;
+  progress: number;
+  priority: 0 | 1 | 6 | 7;
+  is_seed?: boolean;
+  piece_range: [number, number];
+  availability: number;
+};
+
+export type TorrTorrentTracker = {
+  url: string;
+  status: number;
+  tier: number;
+  num_peers: number;
+  num_seeds: number;
+  num_leeches: number;
+  num_downloaded: number;
+  msg: string;
+};
+
+export type TorrPeerInfo = {
+  client: string;
+  connection: string;
+  country: string;
+  country_code: string;
+  dl_speed: number;
+  downloaded: number;
+  files: string;
+  flags: string;
+  flags_desc: string;
+  ip: string;
+  peer_id_client: string;
+  port: number;
+  progress: number;
+  relevance: number;
+  up_speed: number;
+  uploaded: number;
+};
+
+export type TorrPeersResponse = {
+  full_update?: boolean;
+  peers: { [ipPort: string]: Partial<TorrPeerInfo> };
+  peers_removed?: string[];
+  rid: number;
+  show_flags?: boolean;
+};
+
+export type TorrAddTorrentOptions = {
+  urls?: string;
+  files?: File[];
+  category?: string;
+  savepath?: string;
+  tags?: string;
+  paused?: boolean;
+  stopped?: boolean;
+  autoTMM?: boolean;
+  sequentialDownload?: boolean;
+  firstLastPiecePrio?: boolean;
+  skip_checking?: boolean;
+  contentLayout?: TorrSettingContentLayout;
+  dlLimit?: number;
+  upLimit?: number;
+  ratioLimit?: number;
+  seedingTimeLimit?: number;
+  rename?: string;
+};
+
+export type TorrCreatorFormat = "v1" | "v2" | "hybrid";
+
+export type TorrCreatorAddTaskParams = {
+  sourcePath: string;
+  torrentFilePath?: string;
+  format?: TorrCreatorFormat;
+  pieceSize?: number;
+  private?: boolean;
+  startSeeding?: boolean;
+  optimizeAlignment?: boolean;
+  ignoreDotfiles?: boolean;
+  comment?: string;
+  source?: string;
+  trackers?: string;
+  urlSeeds?: string;
+};
+
+export type TorrCreatorTask = {
+  taskID: string;
+  sourcePath: string;
+  torrentFilePath?: string;
+  status: "Queued" | "Running" | "Finished" | "Failed" | string;
+  progress?: number;
+  errorMessage?: string;
+  format?: TorrCreatorFormat;
+  pieceSize?: number;
+  private?: boolean;
+  startSeeding?: boolean;
+  comment?: string;
+  source?: string;
+  trackers?: string[];
+  urlSeeds?: string[];
+  timeAdded?: number;
+  timeStarted?: number;
+  timeFinished?: number;
+};
+
+export type TorrLogEntry = {
+  id: number;
+  message: string;
+  timestamp: number;
+  type: 1 | 2 | 4 | 8; // 1=normal, 2=info, 4=warning, 8=critical
+};
+
+export type TorrPeerLogEntry = {
+  id: number;
+  ip: string;
+  timestamp: number;
+  blocked: boolean;
+  reason: string;
+};
+
+export type TorrRssArticle = {
+  id: string;
+  date?: string;
+  title: string;
+  author?: string;
+  description?: string;
+  torrentURL?: string;
+  link?: string;
+  isRead?: boolean;
+};
+
+export type TorrRssFeed = {
+  uid?: string;
+  url?: string;
+  title?: string;
+  lastBuildDate?: string;
+  isLoading?: boolean;
+  hasError?: boolean;
+  articles?: TorrRssArticle[];
+};
+
+export type TorrRssItemsTree = {
+  [name: string]: TorrRssFeed | TorrRssItemsTree;
+};
+
+export type TorrRssRule = {
+  enabled: boolean;
+  mustContain: string;
+  mustNotContain: string;
+  useRegex: boolean;
+  episodeFilter: string;
+  smartFilter: boolean;
+  previouslyMatchedEpisodes: string[];
+  affectedFeeds: string[];
+  ignoreDays: number;
+  lastMatch: string;
+  addPaused: boolean | null;
+  assignedCategory: string;
+  savePath: string;
+  torrentContentLayout?: TorrSettingContentLayout | null;
+};
+
 export type TorrMainData = {
   rid: number;
   full_update: boolean;
-  torrents: {
+  torrents?: {
     [i: string]: Partial<TorrTorrentInfo>;
   };
-  torrents_removed: string[];
-  categories: TorrCategories;
-  categories_removed: string[];
-  tags: string[];
-  tags_removed: string[];
-  server_state: TorrServerState;
+  torrents_removed?: string[];
+  categories?: TorrCategories;
+  categories_removed?: string[];
+  tags?: string[];
+  tags_removed?: string[];
+  server_state?: Partial<TorrServerState>;
 };
 
 export type TorrPlugin = {
@@ -258,7 +459,8 @@ export type TorrSettings = {
   async_io_threads: number;
   resolve_peer_countries: boolean;
   web_ui_clickjacking_protection_enabled: boolean;
-  byfpass_auth_subnet_whitelist_enabled: boolean;
+  byfpass_auth_subnet_whitelist_enabled?: boolean;
+  bypass_auth_subnet_whitelist_enabled: boolean;
   rss_auto_downloading_enabled: boolean;
   temp_path_enabled: boolean;
   pex: boolean;

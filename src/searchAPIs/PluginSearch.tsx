@@ -15,7 +15,6 @@ import { TorrClient } from "../utils/TorrClient";
 import TorrentDownloadBox from "../components/TorrentDownloadBox";
 import SeedsAndPeers from "../components/SeedsAndPeers";
 import { IoList, IoStop, IoRefresh } from "react-icons/io5";
-import { useIsLargeScreen } from "../utils/screenSize";
 import { StatWithIcon } from "../components/StatWithIcon";
 import { parseFromString, qualityAliases, typeAliases } from "./tpb";
 import Filters from "../components/Filters";
@@ -23,11 +22,10 @@ import Filters from "../components/Filters";
 const PluginSearch = (props: SearchProviderComponentProps) => {
   const [searchId, setSearchId] = useState<number>();
 
-  const isLarge = useIsLargeScreen();
-
-  const stickyBgColorInTab = useColorModeValue(
-    isLarge ? "whiteAlpha.800" : "whiteAlpha.300",
-    "blackAlpha.500"
+  const stickyBgColorInTab = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.12)"
   );
 
   const { mutate: createSearch, isLoading: createLoading } = useMutation(
@@ -114,15 +112,17 @@ const PluginSearch = (props: SearchProviderComponentProps) => {
 
       {searchId && (
         <Flex
-          position={"sticky"}
-          top={16}
-          alignItems={"center"}
-          justifyContent={"space-between"}
-          rounded={"lg"}
+          position="sticky"
+          top="12px"
+          alignItems="center"
+          justifyContent="space-between"
+          rounded="14px"
           p={4}
-          w={"100%"}
-          backdropFilter={"blur(15px)"}
+          w="100%"
+          border="1px solid"
+          borderColor={borderColor}
           bgColor={stickyBgColorInTab}
+          shadow="md"
           zIndex={50}
         >
           <Flex alignItems={"center"} gap={4}>

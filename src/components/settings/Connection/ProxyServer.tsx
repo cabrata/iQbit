@@ -38,11 +38,11 @@ const ProxyServer = () => {
     },
     {
       label: "HTTP Without Authentication",
-      value: TorrSettingsProxyType.HTTPWithAuth,
+      value: TorrSettingsProxyType.HTTPWithoutAuth,
     },
     {
       label: "HTTP With Authentication",
-      value: TorrSettingsProxyType.HTTPWithoutAuth,
+      value: TorrSettingsProxyType.HTTPWithAuth,
     },
   ];
 

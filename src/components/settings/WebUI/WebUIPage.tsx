@@ -73,7 +73,7 @@ const WebUIPage = (props: BehaviorPageProps) => {
         />
         <SettingsSwitch
           label={"Bypass authentication for clients in whitelisted IP subnets"}
-          settingKey={"bypass_auth_subnet_whitelist"}
+          settingKey={"bypass_auth_subnet_whitelist_enabled"}
         />
         <SettingsTextArea
           label={"Whitelisted IPs"}

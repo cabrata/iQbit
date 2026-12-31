@@ -1,34 +1,37 @@
 import React, { useEffect, useRef } from "react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import {
+  MemoryRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import DefaultLayout from "./layout/default";
-import { useIsLargeScreen } from "./utils/screenSize";
 import { Pages } from "./Pages";
+import { TransferStateProvider } from "./components/TransferStateProvider";
 
 export const LoggedInRoutes = () => {
-  const isLarge = useIsLargeScreen();
-
   return (
     <MemoryRouter>
-      <Rescroller />
-      <Routes>
-        {Pages.map((page) => (
-          <Route
-            key={page.url}
-            path={page.url}
-            element={
-              page.layout ? (
-                page.layout({ children: page.component })
-              ) : (
-                <DefaultLayout>
-                  {isLarge && page.url === "/"
-                    ? Pages.find((page) => page.label === "Search")?.component
-                    : page.component}
-                </DefaultLayout>
-              )
-            }
-          />
-        ))}
-      </Routes>
+      <TransferStateProvider>
+        <Rescroller />
+        <Routes>
+          {Pages.map((page) => (
+            <Route
+              key={page.url}
+              path={page.url}
+              element={
+                page.layout ? (
+                  page.layout({ children: page.component })
+                ) : (
+                  <DefaultLayout>{page.component}</DefaultLayout>
+                )
+              }
+            />
+          ))}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </TransferStateProvider>
     </MemoryRouter>
   );
 };
@@ -39,14 +42,8 @@ export const Rescroller = () => {
 
   useEffect(() => {
     if (lastPathname.current === router.pathname) return;
-
     lastPathname.current = router.pathname;
-
-    const scrollToTop = () => {
-      window.scrollTo(0, 0);
-    };
-
-    scrollToTop();
+    window.scrollTo(0, 0);
   }, [router.pathname]);
 
   return null;

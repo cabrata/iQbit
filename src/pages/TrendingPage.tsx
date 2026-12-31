@@ -26,8 +26,8 @@ import { useNavigate } from "react-router-dom";
 import { SearchPluginsPageQuery } from "./SearchPluginsPage";
 import { TorrClient } from "../utils/TorrClient";
 
-const smallImage = "http://image.tmdb.org/t/p/w200";
-const originalImage = "http://image.tmdb.org/t/p/original";
+const smallImage = "https://image.tmdb.org/t/p/w200";
+const originalImage = "https://image.tmdb.org/t/p/original";
 
 // Helper to get browser language, fallback to 'en-US', and map to supported TMDB codes
 const getBrowserLanguage = () => {
@@ -115,11 +115,13 @@ const TrendingPage = () => {
       <PageHeader title={"Trending"} />
       <Text color={"gray.500"}>Trending Movies and Shows from TMDB</Text>
       
-      {/* FIX 1: Added Box wrapper for scrollable tabs on small screens */}
-      <Box overflowX="auto" pb={2} mb={2} className="no-scrollbar">
-        <Box minW="max-content">
-            <SegmentedPicker options={tabs} selected={tab} onSelect={setTab} />
-        </Box>
+      <Box maxW="420px" mb={5} mt={3}>
+        <SegmentedPicker
+          ariaLabel="Trending media category"
+          options={tabs}
+          selected={tab}
+          onSelect={setTab}
+        />
       </Box>
 
       {tab === 0 ? (

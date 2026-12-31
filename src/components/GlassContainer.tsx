@@ -1,21 +1,20 @@
 import { Box, BoxProps } from "@chakra-ui/react";
 import React from "react";
 
-export const GlassContainer = ({
-  noTint,
-  ...props
-}: BoxProps & { noTint?: boolean }) => {
+export const GlassContainer = React.forwardRef<
+  HTMLDivElement,
+  BoxProps & { noTint?: boolean }
+>(({ noTint: _noTint, className, children, ...props }, ref) => {
   return (
     <Box
-      pos={"relative"}
+      ref={ref}
+      borderRadius="9999px"
       {...props}
-      className={`glassEffect ${noTint ? " glassNoTint " : " "}${
-        props.className ? " " + props.className : ""
-      }`}
+      className={`liquid-glass-surface${className ? ` ${className}` : ""}`}
     >
-      {!noTint && <Box className={"glassTint"} rounded={props.rounded} />}
-      <Box className={"glassShine"} rounded={props.rounded} />
-      {props.children}
+      {children}
     </Box>
   );
-};
+});
+
+GlassContainer.displayName = "GlassContainer";

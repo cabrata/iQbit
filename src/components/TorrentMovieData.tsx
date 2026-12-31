@@ -1,9 +1,8 @@
 import React from "react";
 import { StatWithIcon } from "./StatWithIcon";
-import { IoCube, IoFilm, IoTv } from "react-icons/io5";
-import filesize from "filesize";
+import { IoDocumentOutline, IoFilmOutline, IoTvOutline } from "react-icons/io5";
 import { SimpleGrid } from "@chakra-ui/react";
-import { torrentBoxIconProps } from "../searchAPIs/yts";
+import { formatBytes } from "../utils/createETAString";
 
 export interface TorrentMovieDataProps {
   quality?: string;
@@ -13,24 +12,24 @@ export interface TorrentMovieDataProps {
 
 const TorrentMovieData = (props: TorrentMovieDataProps) => {
   return (
-    <SimpleGrid gap={3} width={"100%"} columns={3} mb={1}>
+    <SimpleGrid gap={3} w="100%" columns={{ base: 2, sm: 3 }} mb={1}>
       <StatWithIcon
         lit
-        icon={<IoTv {...torrentBoxIconProps} />}
+        icon={<IoTvOutline size={16} aria-hidden="true" />}
         label={props.quality}
       />
       <StatWithIcon
         lit
-        icon={<IoFilm {...torrentBoxIconProps} />}
+        icon={<IoFilmOutline size={16} aria-hidden="true" />}
         label={props.type}
       />
       <StatWithIcon
         lit
-        icon={<IoCube {...torrentBoxIconProps} />}
+        icon={<IoDocumentOutline size={16} aria-hidden="true" />}
         label={
           typeof props.size === "string"
             ? props.size
-            : filesize(props.size || 0, { round: 1 })
+            : formatBytes(props.size || 0)
         }
       />
     </SimpleGrid>

@@ -1,88 +1,131 @@
 import { TorrTorrentInfoStateUnion } from "../types";
 
+export type StateTone = "downloading" | "seeding" | "paused" | "warning" | "error";
+
 const stateDictionary: {
-  [i in TorrTorrentInfoStateUnion]: { long: string; short: string };
+  [i in TorrTorrentInfoStateUnion]: {
+    long: string;
+    short: string;
+    tone: StateTone;
+  };
 } = {
   error: {
-    long: "Some error occurred, applies to paused torrents",
+    long: "An error occurred for this torrent",
     short: "Error",
+    tone: "error",
   },
   missingFiles: {
-    long: "Torrent data files is missing",
+    long: "Torrent data files are missing",
     short: "Files Missing",
+    tone: "error",
   },
   uploading: {
-    long: "Torrent is being seeded and data is being transferred",
+    long: "Torrent is seeding and uploading data",
     short: "Seeding",
+    tone: "seeding",
   },
   pausedUP: {
-    long: "Torrent is paused and has finished downloading",
-    short: "Paused / Done",
+    long: "Torrent is paused and completed",
+    short: "Completed",
+    tone: "paused",
   },
   queuedUP: {
-    long: "Queuing is enabled and torrent is queued for upload",
-    short: "Queued For Seeding",
+    long: "Queued for seeding",
+    short: "Queued Seed",
+    tone: "paused",
   },
   stalledUP: {
-    long: "Torrent is being seeded, but no connections were made",
-    short: "Available for Seeding",
+    long: "Seeding with no active peer connections",
+    short: "Seeding (Idle)",
+    tone: "seeding",
   },
   checkingUP: {
-    long: "Torrent has finished downloading and is being checked",
-    short: "Checking Files",
+    long: "Finished downloading and verifying files",
+    short: "Checking",
+    tone: "warning",
   },
   forcedUP: {
-    long: "Torrent is forced to uploading and ignore queue limit",
-    short: "Force Uploading",
+    long: "Forced seeding (ignoring queue limits)",
+    short: "Forced Seed",
+    tone: "seeding",
   },
   allocating: {
-    long: "Torrent is allocating disk space for download",
-    short: "Allocating Space",
+    long: "Allocating disk space for download",
+    short: "Allocating",
+    tone: "warning",
   },
   downloading: {
-    long: "Torrent is being downloaded and data is being transferred",
+    long: "Actively downloading data",
     short: "Downloading",
+    tone: "downloading",
   },
   metaDL: {
-    long: "Torrent has just started downloading and is fetching metadata",
-    short: "Fetching Metadata",
+    long: "Fetching torrent metadata from peers",
+    short: "Metadata",
+    tone: "warning",
   },
   pausedDL: {
-    long: "Torrent is paused and has NOT finished downloading",
+    long: "Download is paused",
     short: "Paused",
+    tone: "paused",
+  },
+  stoppedDL: {
+    long: "Download is stopped",
+    short: "Stopped",
+    tone: "paused",
   },
   queuedDL: {
-    long: "Queuing is enabled and torrent is queued for download",
-    short: "Queued for Download",
+    long: "Queued for download",
+    short: "Queued",
+    tone: "paused",
   },
   stalledDL: {
-    long: "Torrent is being downloaded, but no connection were made",
+    long: "Waiting for seed connections",
     short: "Stalled",
+    tone: "warning",
   },
   checkingDL: {
-    long: "Same as checkingUP, but torrent has NOT finished downloading",
-    short: "Checking Files",
+    long: "Verifying downloaded files",
+    short: "Checking",
+    tone: "warning",
   },
   forcedDL: {
-    long: "Torrent is forced to downloading to ignore queue limit",
-    short: "Force Downloading",
+    long: "Forced downloading (ignoring queue limits)",
+    short: "Forced DL",
+    tone: "downloading",
   },
   checkingResumeData: {
-    long: "Checking resume data on qBt startup",
+    long: "Checking resume data on startup",
     short: "Checking Resume",
+    tone: "warning",
   },
   moving: {
-    long: "Torrent is moving to another location",
-    short: "Moving Location",
+    long: "Moving torrent files to a new location",
+    short: "Moving",
+    tone: "warning",
   },
-  stoppedUP:{
-    long: "Torrent is not uploading, but available?",
-    short: "Available for Seeding"
+  stoppedUP: {
+    long: "Stopped after completing download",
+    short: "Completed",
+    tone: "paused",
   },
   unknown: {
     long: "Unknown status",
     short: "Unknown",
+    tone: "paused",
   },
+};
+
+export const isTorrentPausedState = (state: string) =>
+  ["pausedDL", "pausedUP", "stoppedUP", "stoppedDL"].includes(state);
+
+export const getStateColorScheme = (state: TorrTorrentInfoStateUnion): string => {
+  const tone = stateDictionary[state]?.tone ?? "paused";
+  if (tone === "downloading") return "blue";
+  if (tone === "seeding") return "green";
+  if (tone === "warning") return "orange";
+  if (tone === "error") return "red";
+  return "gray";
 };
 
 export default stateDictionary;

@@ -1,8 +1,13 @@
 import React, { ReactElement } from "react";
-import { Button, ColorProps, Text } from "@chakra-ui/react";
+import {
+  Box,
+  ColorProps,
+  Flex,
+  Text,
+  Tooltip,
+  useColorModeValue,
+} from "@chakra-ui/react";
 import { NavLink, useLocation } from "react-router-dom";
-import { useIsLargeScreen } from "../../utils/screenSize";
-import { GlassContainer } from "../GlassContainer";
 
 export interface NavButtonProps {
   path: string;
@@ -11,84 +16,94 @@ export interface NavButtonProps {
     inactive: ReactElement;
   };
   label: string;
-  activeColor: ColorProps["color"];
-  foregroundColor?: ColorProps["color"];
+  activeColor?: ColorProps["color"];
+  collapsed?: boolean;
+  onNavigate?: () => void;
 }
 
-const NavButton = (props: NavButtonProps) => {
-  const isLarge = useIsLargeScreen();
+const NavButton = ({
+  path,
+  icon,
+  label,
+  collapsed = false,
+  onNavigate,
+}: NavButtonProps) => {
   const location = useLocation();
-  const isSearch =
-    location.pathname.includes("/search") ||
-    (isLarge && location.pathname === "/");
+  const activeBg = useColorModeValue("rgba(0, 122, 255, 0.12)", "rgba(0, 122, 255, 0.22)");
+  const activeText = useColorModeValue("#005FCC", "#66ABFF");
+  const idleText = useColorModeValue("#374151", "#D1D5DB");
+  const hoverBg = useColorModeValue("rgba(15, 23, 42, 0.06)", "rgba(255, 255, 255, 0.08)");
+  const pressedBg = useColorModeValue("rgba(15, 23, 42, 0.1)", "rgba(255, 255, 255, 0.13)");
+
+  const isSearchMatch =
+    path === "/search" && location.pathname.startsWith("/search");
+  const isHomeMatch = path === "/" && location.pathname === "/";
 
   return (
-    <NavLink to={props.path} style={{ flexGrow: 1 }}>
+    <NavLink
+      to={path}
+      onClick={onNavigate}
+      aria-label={label}
+      style={{ textDecoration: "none", display: "block", width: "100%" }}
+    >
       {({ isActive: navActive }) => {
         const isActive =
-          isSearch && props.label === "Search" ? true : navActive;
+          isHomeMatch || (path !== "/" && (navActive || isSearchMatch));
 
-        return (
-          <Button
-            draggable={false}
-            display={"flex"}
-            flexDirection={isLarge ? "row" : "column"}
-            variant={"ghost"}
-            px={3}
-            minHeight={isLarge ? undefined : 16}
-            height={isLarge ? 8 : undefined}
-            width={"100%"}
-            rounded={isLarge ? 5 : 0}
-            bgColor={isLarge && isActive ? "grayAlpha.300" : "transparent"}
-            color={!isLarge ? props.foregroundColor : undefined}
-            pos={"relative"}
-            _hover={{ bgColor: !isLarge ? "transparent" : undefined }}
-            _active={{
-              bgColor: !isLarge ? "transparent" : undefined,
-              transform: "scale(1.15)",
-            }}
-            data-group
-            _focus={{ bgColor: !isLarge ? "transparent" : undefined }}
-            sx={{
-              "& > *": {
-                zIndex: 2,
-              },
-            }}
+        const row = (
+          <Flex
+            as="span"
+            position="relative"
+            alignItems="center"
+            justifyContent={collapsed ? "center" : "flex-start"}
+            gap={collapsed ? 0 : 3}
+            px={collapsed ? 0 : 3}
+            minH="44px"
+            w="100%"
+            borderRadius="10px"
+            bg={isActive ? activeBg : "transparent"}
+            color={isActive ? activeText : idleText}
+            fontWeight={isActive ? 600 : 500}
+            transition="background-color 140ms ease, color 140ms ease"
+            _hover={{ bg: isActive ? activeBg : hoverBg }}
+            _active={{ bg: pressedBg }}
           >
-            <GlassContainer
-              opacity={isActive && !isLarge ? 1 : 0}
-              pos={"absolute"}
-              width={"calc(100% - 10px)"}
-              height={"calc(100% - 10px)"}
-              rounded={9999999}
-              zIndex={0}
-              _groupActive={
-                isLarge
-                  ? {}
-                  : {
-                      transform: "scale(1.15)",
-                      opacity: 1,
-                      background: "transparent",
-                    }
-              }
-            />
-            {isActive ? props.icon.active : props.icon.inactive}
-            <Text
-              width={"100%"}
-              color={
-                isActive
-                  ? props.foregroundColor ?? props.activeColor
-                  : props.foregroundColor
-              }
-              mt={isLarge ? 0 : "2px"}
-              ml={isLarge ? 2 : 0}
-              fontSize={isLarge ? "sm" : 10}
-              textAlign={isLarge ? "left" : "center"}
-              transition={"color 160ms ease"}
+            {isActive && (
+              <Box
+                aria-hidden="true"
+                position="absolute"
+                left="0"
+                top="10px"
+                bottom="10px"
+                width="3px"
+                borderRadius="999px"
+                bg="#007AFF"
+              />
+            )}
+            <Box
+              as="span"
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              flexShrink={0}
+              aria-hidden="true"
             >
-              {props.label}
-            </Text>
-          </Button>
+              {isActive ? icon.active : icon.inactive}
+            </Box>
+            {!collapsed && (
+              <Text as="span" fontSize="sm" noOfLines={1}>
+                {label}
+              </Text>
+            )}
+          </Flex>
+        );
+
+        return collapsed ? (
+          <Tooltip label={label} placement="right" hasArrow>
+            {row}
+          </Tooltip>
+        ) : (
+          row
         );
       }}
     </NavLink>

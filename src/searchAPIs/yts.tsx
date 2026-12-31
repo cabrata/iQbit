@@ -24,7 +24,6 @@ import SeedsAndPeers from "../components/SeedsAndPeers";
 import TorrentMovieData from "../components/TorrentMovieData";
 import Filters from "../components/Filters";
 import { InfoDataBox } from "../components/InfoDataBox";
-import ReactGA from "react-ga";
 import PosterGrid from "../components/PosterGrid";
 import IosActionSheet from "../components/ios/IosActionSheet";
 import {TorrClient} from "../utils/TorrClient";
@@ -79,8 +78,7 @@ const YTSSearch = (props: SearchProviderComponentProps) => {
       }),
     {
       onMutate: () => {
-        ReactGA.event({ action: "executed", category: "search", label: "YTS" });
-        navigate(`/search/${props.searchState[0]}`, { replace: true });
+        navigate(`/search/${encodeURIComponent(props.searchState[0])}`, { replace: true });
       },
       onSuccess: (data) => {
         props.onSearch && props.onSearch();

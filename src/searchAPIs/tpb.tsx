@@ -9,7 +9,6 @@ import SeedsAndPeers from "../components/SeedsAndPeers";
 import React, { useEffect, useMemo, useState } from "react";
 import TorrentMovieData from "../components/TorrentMovieData";
 import Filters from "../components/Filters";
-import ReactGA from "react-ga";
 import CategorySelect from "../components/CategorySelect";
 
 export type AliasList = { name: string; aliases?: string[] }[];
@@ -98,8 +97,6 @@ const TPBSearch = (props: SearchProviderComponentProps) => {
       return data;
     },
     {
-      onMutate: () =>
-        ReactGA.event({ action: "executed", category: "search", label: "TPB" }),
       onSuccess: (data) => {
         props.onSearch && props.onSearch();
 

@@ -15,7 +15,7 @@ export function GlobalRateLimits() {
         />
         <SettingsTextInput
           label={"Download"}
-          settingKey={"up_limit"}
+          settingKey={"dl_limit"}
           rightAddon={"KiB/s"}
         />
       </SimpleGrid>

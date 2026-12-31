@@ -31,10 +31,10 @@ const SavingManagement = () => {
           label={"Default Save Path"}
           settingKey={"save_path"}
         />
-        <Flex gap={3}>
+        <Flex gap={3} flexWrap={{ base: "wrap", md: "nowrap" }}>
           <SettingsSwitch
             labelAbove
-            label={"Ue Temp Folder"}
+            label={"Use Temp Folder"}
             settingKey={"temp_path_enabled"}
           />
           <SettingsTextInput
@@ -48,7 +48,7 @@ const SavingManagement = () => {
           settingKey={"export_dir"}
         />
         <SettingsTextInput
-          label={"Copy .torrent files for finished downlads to"}
+          label={"Copy .torrent files for finished downloads to"}
           settingKey={"export_dir_fin"}
         />
       </SettingsBox>

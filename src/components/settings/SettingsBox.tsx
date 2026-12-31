@@ -1,23 +1,30 @@
 import React, { PropsWithChildren } from "react";
-import { Flex, Heading, useColorModeValue, useTheme } from "@chakra-ui/react";
+import { Flex, Heading, useColorModeValue } from "@chakra-ui/react";
 
 const SettingsBox = (props: PropsWithChildren<{ title?: string }>) => {
-  const { colors } = useTheme();
-  const borderColor = useColorModeValue(colors.gray[50], colors.gray[800]);
-  const backgroundColor = useColorModeValue("white", "gray.900");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.12)"
+  );
+  const backgroundColor = useColorModeValue("#FFFFFF", "#1C1C1E");
 
   return (
     <Flex
-      border={props.title ? "2px solid " + borderColor : undefined}
-      flexDirection={"column"}
-      px={props?.title ? 4 : 0}
-      py={4}
-      mt={props.title ? 4 : 0}
-      rounded={"lg"}
-      gap={5}
+      border={props.title ? "1px solid" : undefined}
+      borderColor={borderColor}
+      flexDirection="column"
+      px={props.title ? 5 : 0}
+      py={props.title ? 5 : 2}
+      mb={4}
+      rounded="16px"
+      gap={4}
       backgroundColor={props.title ? backgroundColor : undefined}
     >
-      <Heading size={"md"}>{props?.title}</Heading>
+      {props.title && (
+        <Heading as="h2" size="sm" fontWeight={600}>
+          {props.title}
+        </Heading>
+      )}
       {props.children}
     </Flex>
   );

@@ -1,27 +1,18 @@
 import React, { useEffect } from "react";
-
 import {
-  Box,
   ChakraProvider,
   extendTheme,
   ThemeConfig,
+  useColorMode,
 } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "react-query";
 import { mode } from "@chakra-ui/theme-tools";
 import { AuthChecker } from "./components/Auth";
-import useScrollPosition from "./hooks/useScrollPosition";
-import { useIsTouchDevice } from "./hooks/useIsTouchDevice";
 import AnnouncementChecker from "./components/AnnouncementChecker";
-import pckg from "../package.json";
-
-import ReactGA from "react-ga";
 import FontSizeProvider from "./components/FontSizeProvider";
+import { LiquidGlassProvider } from "./components/LiquidGlassProvider";
+import LiquidGlassDefs from "./components/LiquidGlassDefs";
 
-ReactGA.initialize("UA-60234062-3");
-ReactGA.pageview("/");
-ReactGA.set({ version: pckg.version });
-
-// 2. Extend the theme to include custom colors, fonts, etc
 export const colors = {
   cyan: {
     "50": "#E7F7FE",
@@ -29,10 +20,10 @@ export const colors = {
     "200": "#8FD9FA",
     "300": "#63CAF8",
     "400": "#37BBF6",
-    "500": "#0BADF4",
-    "600": "#098AC3",
-    "700": "#066893",
-    "800": "#044562",
+    "500": "#098AC3",
+    "600": "#066893",
+    "700": "#044562",
+    "800": "#03344A",
     "900": "#022331",
   },
   yellow: {
@@ -41,42 +32,54 @@ export const colors = {
     "200": "#FEE28A",
     "300": "#FED75D",
     "400": "#FECB2F",
-    "500": "#FEC001",
-    "600": "#CB9901",
-    "700": "#987301",
-    "800": "#664D00",
-    "900": "#332600",
+    "500": "#B87A00",
+    "600": "#946200",
+    "700": "#704A00",
+    "800": "#4D3200",
+    "900": "#332100",
+  },
+  orange: {
+    "50": "#FFF4E5",
+    "100": "#FFE0B2",
+    "200": "#FFCC80",
+    "300": "#FFB74D",
+    "400": "#FFA726",
+    "500": "#C26A00",
+    "600": "#A35800",
+    "700": "#804500",
+    "800": "#5C3200",
+    "900": "#381E00",
   },
   red: {
-    "50": "#FFE6EB",
-    "100": "#FEB9C6",
-    "200": "#FD8BA1",
-    "300": "#FD5E7D",
-    "400": "#FC3158",
-    "500": "#FB0433",
-    "600": "#C90329",
-    "700": "#97021F",
-    "800": "#650114",
-    "900": "#32010A",
+    "50": "#FEECEC",
+    "100": "#FCD1D1",
+    "200": "#F7A2A2",
+    "300": "#F17474",
+    "400": "#EA4E4E",
+    "500": "#D92D20",
+    "600": "#B42318",
+    "700": "#912018",
+    "800": "#7A271A",
+    "900": "#55160C",
   },
   green: {
-    "50": "#EAFAED",
-    "100": "#C5F2CC",
-    "200": "#A0E9AC",
-    "300": "#7BE08C",
-    "400": "#55D86B",
-    "500": "#30CF4B",
-    "600": "#26A63C",
-    "700": "#1D7C2D",
-    "800": "#13531E",
-    "900": "#0A290F",
+    "50": "#EAF8EE",
+    "100": "#C7ECD2",
+    "200": "#9BDDB0",
+    "300": "#6BCB8B",
+    "400": "#3DB767",
+    "500": "#1F8A42",
+    "600": "#197236",
+    "700": "#145A2B",
+    "800": "#0E4220",
+    "900": "#092A14",
   },
   blue: {
-    "50": "#E5F2FF",
-    "100": "#B8DAFF",
-    "200": "#8AC2FF",
-    "300": "#5CAAFF",
-    "400": "#2E92FF",
+    "50": "#EBF4FF",
+    "100": "#CCE3FF",
+    "200": "#99C7FF",
+    "300": "#66ABFF",
+    "400": "#3390FF",
     "500": "#007AFF",
     "600": "#0062CC",
     "700": "#004999",
@@ -84,31 +87,34 @@ export const colors = {
     "900": "#001833",
   },
   gray: {
-    "50": "#F2F2F2",
-    "75": "#eaeaea",
-    "100": "#DBDBDB",
-    "200": "#C4C4C4",
-    "300": "#ADADAD",
-    "400": "#969696",
-    "500": "#808080",
-    "600": "#666666",
-    "700": "#4D4D4D",
-    "800": "#333333",
-    "900": "#1A1A1A",
+    "50": "#F2F2F7",
+    "75": "#E9E9EF",
+    "100": "#E5E5EA",
+    "200": "#D1D1D6",
+    "300": "#C7C7CC",
+    "400": "#AEAEB2",
+    "500": "#6E6E73",
+    "600": "#545458",
+    "700": "#3A3A3C",
+    "800": "#2C2C2E",
+    "900": "#1C1C1E",
   },
   grayAlpha: {
-    "50": "rgba(127, 127, 127, 0.04)",
-    "100": "rgba(127, 127, 127, 0.06)",
-    "200": "rgba(127, 127, 127, 0.08)",
-    "300": "rgba(127, 127, 127, 0.16)",
-    "400": "rgba(127, 127, 127, 0.24)",
-    "500": "rgba(127, 127, 127, 0.36)",
-    "600": "rgba(127, 127, 127, 0.48)",
-    "700": "rgba(127, 127, 127, 0.64)",
-    "800": "rgba(127, 127, 127, 0.80)",
-    "900": "rgba(127, 127, 127, 0.92)",
+    "50": "rgba(120, 120, 128, 0.06)",
+    "100": "rgba(120, 120, 128, 0.08)",
+    "200": "rgba(120, 120, 128, 0.12)",
+    "300": "rgba(120, 120, 128, 0.18)",
+    "400": "rgba(120, 120, 128, 0.24)",
+    "500": "rgba(120, 120, 128, 0.36)",
+    "600": "rgba(120, 120, 128, 0.48)",
+    "700": "rgba(120, 120, 128, 0.64)",
+    "800": "rgba(120, 120, 128, 0.80)",
+    "900": "rgba(120, 120, 128, 0.92)",
   },
 };
+
+const systemFontStack =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif';
 
 const ChakraConfig: ThemeConfig = {
   useSystemColorMode: true,
@@ -116,38 +122,111 @@ const ChakraConfig: ThemeConfig = {
 };
 
 const breakpoints = {
-  sm: "320px",
+  sm: "480px",
   md: "768px",
-  lg: "992px",
+  lg: "1024px",
   xl: "1200px",
   "2xl": "1536px",
 };
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+const theme = extendTheme({
+  colors,
+  breakpoints,
+  config: ChakraConfig,
+  fonts: {
+    heading: systemFontStack,
+    body: systemFontStack,
+  },
+  styles: {
+    global: (props: any) => ({
+      "html, body": {
+        backgroundColor: mode("#F2F2F7", "#000000")(props),
+        color: mode("#111827", "#F2F2F7")(props),
+        minHeight: "100dvh",
+      },
+    }),
+  },
+  components: {
+    Button: {
+      defaultProps: {
+        borderRadius: "10px",
+      },
+      variants: {
+        solid: (props: any) =>
+          props.colorScheme === "blue"
+            ? {
+                bg: "#007AFF",
+                color: "#FFFFFF",
+                _hover: { bg: "#0062CC", _disabled: { bg: "#007AFF", opacity: 0.45 } },
+                _active: { bg: "#004999" },
+                _disabled: { bg: "#007AFF", opacity: 0.45 },
+              }
+            : {},
+      },
+    },
+    Input: {
+      defaultProps: {
+        focusBorderColor: "blue.500",
+      },
+    },
+    Select: {
+      defaultProps: {
+        focusBorderColor: "blue.500",
+      },
+    },
+    Textarea: {
+      defaultProps: {
+        focusBorderColor: "blue.500",
+      },
+    },
+  },
+});
+
+const ThemeColorSync: React.FC = () => {
+  const { colorMode } = useColorMode();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = colorMode;
+    document.documentElement.style.colorScheme = colorMode;
+
+    const hex = colorMode === "dark" ? "#000000" : "#F2F2F7";
+    let metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (metas.length === 0) {
+      const m = document.createElement("meta");
+      m.name = "theme-color";
+      m.content = hex;
+      document.head.appendChild(m);
+    } else {
+      metas.forEach((m) => {
+        m.setAttribute("content", hex);
+      });
+    }
+  }, [colorMode]);
+
+  return null;
+};
 
 function App() {
-  const theme = extendTheme({
-    colors,
-    breakpoints,
-    config: ChakraConfig,
-    styles: {
-      global: (props: any) => ({
-        body: {
-          backgroundColor: mode("gray.50", "black")(props),
-          minHeight: "100dvh",
-        },
-      }),
-    },
-  });
-
   return (
-    <ChakraProvider theme={theme} cssVarsRoot={"body"}>
+    <ChakraProvider theme={theme} cssVarsRoot="body">
+      <ThemeColorSync />
       <QueryClientProvider client={queryClient}>
-        <FontSizeProvider>
-          <AnnouncementChecker>
-            <AuthChecker />
-          </AnnouncementChecker>
-        </FontSizeProvider>
+        <LiquidGlassProvider>
+          <LiquidGlassDefs />
+          <FontSizeProvider>
+            <AnnouncementChecker>
+              <AuthChecker />
+            </AnnouncementChecker>
+          </FontSizeProvider>
+        </LiquidGlassProvider>
       </QueryClientProvider>
     </ChakraProvider>
   );

@@ -27,7 +27,7 @@ const ConnectionLimits = (props: ConnectionLimitsProps) => {
       />
       <SettingsTextInput
         label={"Max Upload Slots Limit per Torrent"}
-        settingKey={"max_uploads"}
+        settingKey={"max_uploads_per_torrent"}
         withToggle
         disableDefaultValue={"4"}
       />

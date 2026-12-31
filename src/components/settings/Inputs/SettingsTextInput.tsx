@@ -1,18 +1,17 @@
-import React, { ReactNode, useState } from "react";
+import React, { ReactNode } from "react";
 import {
   Flex,
   FormControl,
   FormHelperText,
   FormLabel,
   InputRightAddon,
-  LightMode,
   Switch,
 } from "@chakra-ui/react";
 import { TorrSettings } from "../../../types";
 import { useSettingsCtx } from "../useSettings";
 import { Input, InputGroup } from "@chakra-ui/input";
 
-export interface SettingsSwitchProps {
+export interface SettingsTextInputProps {
   label: string;
   settingKey: keyof TorrSettings;
   disabled?: boolean;
@@ -23,68 +22,69 @@ export interface SettingsSwitchProps {
   placeholder?: string;
 }
 
-const SettingsTextInput = (props: SettingsSwitchProps) => {
+const SettingsTextInput = (props: SettingsTextInputProps) => {
   const { settings, updateSetting } = useSettingsCtx();
-  const [enabled, setEnabled] = useState(false);
+  const rawVal = settings?.[props.settingKey];
+  const isNumberField = typeof rawVal === "number";
+  const isEnabled = props.withToggle ? rawVal !== -1 && rawVal !== undefined : true;
 
   return (
-    <>
-      <Flex gap={3} width={"full"}>
-        {props.withToggle && (
-          <LightMode>
-            <FormControl width={"auto"}>
-              <FormLabel>
-                <FormLabel>Enabled</FormLabel>
-                <Switch
-                  size={"lg"}
-                  isChecked={enabled}
-                  onChange={(event) => {
-                    setEnabled(event.target.checked);
-                    updateSetting(
-                      props?.settingKey,
-                      event.target.checked
-                        ? props.disableDefaultValue || ""
-                        : -1
-                    );
-                  }}
-                />
-              </FormLabel>
-            </FormControl>
-          </LightMode>
-        )}
-        <FormControl>
-          <FormLabel>{props.label}</FormLabel>
-          <InputGroup size={"lg"}>
-            <Input
-              placeholder={props.placeholder}
-              type={
-                typeof settings?.[props.settingKey] === "number"
-                  ? "number"
-                  : "text"
-              }
-              isDisabled={props.withToggle ? !enabled : props.disabled}
-              value={
-                props.withToggle && !enabled
-                  ? props.disableDefaultValue || ""
-                  : settings?.[props?.settingKey]?.toString() || ""
-              }
-              onChange={(e) =>
+    <Flex gap={3} w="full" alignItems="flex-end">
+      {props.withToggle && (
+        <FormControl w="auto" flexShrink={0}>
+          <FormLabel fontSize="xs" mb={2}>
+            Enabled
+          </FormLabel>
+          <Flex h="40px" alignItems="center">
+            <Switch
+              size="md"
+              aria-label={`Enable ${props.label}`}
+              isChecked={isEnabled}
+              onChange={(event) => {
                 updateSetting(
                   props.settingKey,
-                  typeof settings?.[props.settingKey] === "number"
-                    ? parseInt(e.target.value)
-                    : e.target.value
-                )
-              }
+                  event.target.checked
+                    ? Number(props.disableDefaultValue || 0)
+                    : (-1 as any)
+                );
+              }}
             />
-            {props.rightAddon && (
-              <InputRightAddon>{props.rightAddon}</InputRightAddon>
-            )}
-          </InputGroup>
-          <FormHelperText>{props.helperText}</FormHelperText>
+          </Flex>
         </FormControl>
-      </Flex>
-    </>
+      )}
+      <FormControl flex={1} minW={0}>
+        {props.label && <FormLabel fontSize="sm">{props.label}</FormLabel>}
+        <InputGroup size="md">
+          <Input
+            placeholder={props.placeholder}
+            type={isNumberField ? "number" : "text"}
+            isDisabled={props.withToggle ? !isEnabled : props.disabled}
+            value={
+              props.withToggle && !isEnabled
+                ? props.disableDefaultValue || ""
+                : rawVal !== undefined && rawVal !== null
+                ? String(rawVal)
+                : ""
+            }
+            onChange={(e) => {
+              if (isNumberField) {
+                const parsed = parseFloat(e.target.value);
+                updateSetting(
+                  props.settingKey,
+                  (Number.isNaN(parsed) ? 0 : parsed) as any
+                );
+              } else {
+                updateSetting(props.settingKey, e.target.value as any);
+              }
+            }}
+          />
+          {props.rightAddon && <InputRightAddon>{props.rightAddon}</InputRightAddon>}
+        </InputGroup>
+        {props.helperText && (
+          <FormHelperText fontSize="xs">{props.helperText}</FormHelperText>
+        )}
+      </FormControl>
+    </Flex>
   );
 };
 

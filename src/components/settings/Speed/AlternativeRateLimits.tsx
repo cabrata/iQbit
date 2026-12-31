@@ -53,8 +53,8 @@ export function AlternativeRateLimits(props: {
                 rightAddon={"h"}
               />
               <SettingsTextInput
-                label={""}
-                settingKey={"schedule_to_hour"}
+                label={"Minutes"}
+                settingKey={"schedule_to_min"}
                 rightAddon={"min"}
               />
             </SimpleGrid>

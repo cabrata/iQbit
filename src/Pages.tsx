@@ -1,12 +1,17 @@
 import React, { ReactElement, ReactNode } from "react";
 import Home from "./pages/Home";
 import {
+  IoAddCircle,
+  IoAddCircleOutline,
   IoCog,
   IoCogOutline,
   IoDownload,
   IoDownloadOutline,
   IoExtensionPuzzle,
   IoExtensionPuzzleOutline,
+  IoLogoRss,
+  IoNewspaper,
+  IoNewspaperOutline,
   IoPricetags,
   IoPricetagsOutline,
   IoSearch,
@@ -23,6 +28,10 @@ import SearchPluginsPage from "./pages/SearchPluginsPage";
 import TrendingPage from "./pages/TrendingPage";
 import FontSizeSelection from "./pages/FontSizeSelection";
 import TabSelectorPage from "./pages/TabSelectorPage";
+import TorrentCreatorPage from "./pages/TorrentCreatorPage";
+import RssPage from "./pages/RssPage";
+import LogsPage from "./pages/LogsPage";
+import IntegrationsPage from "./pages/IntegrationsPage";
 
 export type PageNames =
   | "sideNav"
@@ -31,10 +40,28 @@ export type PageNames =
   | "mobileSettingsList"
   | "tabSelector";
 
-type PageObject = {
+export type NavGroup = "Torrents" | "Discover" | "System";
+
+export type PageLabels =
+  | "Downloads"
+  | "Torrent Creator"
+  | "Categories & Tags"
+  | "RSS Feeds"
+  | "Search"
+  | "Trending"
+  | "Search Plugins"
+  | "Logs"
+  | "Font Size"
+  | "Settings"
+  | "Tab Selector"
+  | "Integrations";
+
+export type PageObject = {
   url: string;
   label: PageLabels;
+  shortLabel?: string;
   component: ReactNode;
+  group?: NavGroup;
   Icon: {
     active: (props: any) => ReactElement;
     inactive: (props: any) => ReactElement;
@@ -43,44 +70,64 @@ type PageObject = {
   layout?: (props: any) => ReactNode;
 };
 
-export type PageLabels =
-  | "Downloads"
-  | "Search"
-  | "Trending"
-  | "Categories"
-  | "Font Size"
-  | "Settings"
-  | "Search Plugins"
-  | "Tab Selector";
-
 export const Pages: PageObject[] = [
   {
     label: "Downloads",
+    shortLabel: "Downloads",
     url: "/",
+    group: "Torrents",
     component: <Home />,
     Icon: {
       active: (props) => <IoDownload {...props} />,
       inactive: (props) => <IoDownloadOutline {...props} />,
     },
-    visibleOn: ["bottomNav"],
+    visibleOn: ["bottomNav", "sideNav"],
+  },
+  {
+    label: "Torrent Creator",
+    shortLabel: "Create",
+    url: "/create",
+    group: "Torrents",
+    component: <TorrentCreatorPage />,
+    Icon: {
+      active: (props) => <IoAddCircle {...props} />,
+      inactive: (props) => <IoAddCircleOutline {...props} />,
+    },
+    visibleOn: ["sideNav", "tabSelector", "mobileSettingsList"],
+  },
+  {
+    label: "Categories & Tags",
+    shortLabel: "Labels",
+    url: "/categories",
+    group: "Torrents",
+    component: <CategoriesPage />,
+    Icon: {
+      active: (props) => <IoPricetags {...props} />,
+      inactive: (props) => <IoPricetagsOutline {...props} />,
+    },
+    visibleOn: ["sideNav", "mobileSettingsList", "tabSelector"],
+  },
+  {
+    label: "RSS Feeds",
+    shortLabel: "RSS",
+    url: "/rss",
+    group: "Torrents",
+    component: <RssPage />,
+    Icon: {
+      active: (props) => <IoLogoRss {...props} />,
+      inactive: (props) => <IoLogoRss {...props} />,
+    },
+    visibleOn: ["sideNav", "tabSelector", "mobileSettingsList"],
   },
   {
     label: "Search",
+    shortLabel: "Search",
     url: "/search",
+    group: "Discover",
     component: <SearchPage />,
     Icon: {
       active: (props) => <IoSearch {...props} />,
       inactive: (props) => <IoSearchOutline {...props} />,
-    },
-    visibleOn: ["bottomNav", "sideNav", "tabSelector"],
-  },
-  {
-    label: "Trending",
-    url: "/trending",
-    component: <TrendingPage />,
-    Icon: {
-      active: (props) => <IoTrendingUp {...props} />,
-      inactive: (props) => <IoTrendingUpOutline {...props} />,
     },
     visibleOn: ["bottomNav", "sideNav", "tabSelector"],
   },
@@ -95,14 +142,52 @@ export const Pages: PageObject[] = [
     visibleOn: [],
   },
   {
-    label: "Categories",
-    url: "/categories",
-    component: <CategoriesPage />,
+    label: "Trending",
+    shortLabel: "Trending",
+    url: "/trending",
+    group: "Discover",
+    component: <TrendingPage />,
     Icon: {
-      active: (props) => <IoPricetags {...props} />,
-      inactive: (props) => <IoPricetagsOutline {...props} />,
+      active: (props) => <IoTrendingUp {...props} />,
+      inactive: (props) => <IoTrendingUpOutline {...props} />,
     },
-    visibleOn: ["sideNavBottom", "mobileSettingsList", "tabSelector"],
+    visibleOn: ["bottomNav", "sideNav", "tabSelector"],
+  },
+  {
+    label: "Search Plugins",
+    shortLabel: "Plugins",
+    url: "/plugins",
+    group: "Discover",
+    component: <SearchPluginsPage />,
+    Icon: {
+      active: (props) => <IoExtensionPuzzle {...props} />,
+      inactive: (props) => <IoExtensionPuzzleOutline {...props} />,
+    },
+    visibleOn: ["sideNav", "mobileSettingsList"],
+  },
+  {
+    label: "Logs",
+    shortLabel: "Logs",
+    url: "/logs",
+    group: "System",
+    component: <LogsPage />,
+    Icon: {
+      active: (props) => <IoNewspaper {...props} />,
+      inactive: (props) => <IoNewspaperOutline {...props} />,
+    },
+    visibleOn: ["sideNavBottom", "mobileSettingsList"],
+  },
+  {
+    label: "Settings",
+    shortLabel: "Settings",
+    url: "/settings",
+    group: "System",
+    component: <SettingsPage />,
+    Icon: {
+      active: (props) => <IoCog {...props} />,
+      inactive: (props) => <IoCogOutline {...props} />,
+    },
+    visibleOn: ["bottomNav", "sideNavBottom"],
   },
   {
     label: "Font Size",
@@ -112,27 +197,7 @@ export const Pages: PageObject[] = [
       active: (props) => <IoText {...props} />,
       inactive: (props) => <IoTextOutline {...props} />,
     },
-    visibleOn: ["sideNavBottom"],
-  },
-  {
-    label: "Settings",
-    url: "/settings",
-    component: <SettingsPage />,
-    Icon: {
-      active: (props) => <IoCog {...props} />,
-      inactive: (props) => <IoCogOutline {...props} />,
-    },
-    visibleOn: ["bottomNav", "sideNavBottom"],
-  },
-  {
-    label: "Search Plugins",
-    url: "/plugins",
-    component: <SearchPluginsPage />,
-    Icon: {
-      active: (props) => <IoExtensionPuzzle {...props} />,
-      inactive: (props) => <IoExtensionPuzzleOutline {...props} />,
-    },
-    visibleOn: ["mobileSettingsList", "sideNav"],
+    visibleOn: [],
   },
   {
     label: "Tab Selector",
@@ -142,6 +207,16 @@ export const Pages: PageObject[] = [
       active: (props) => <IoExtensionPuzzle {...props} />,
       inactive: (props) => <IoExtensionPuzzleOutline {...props} />,
     },
-    visibleOn: ["mobileSettingsList"],
+    visibleOn: [],
+  },
+  {
+    label: "Integrations",
+    url: "/integrations",
+    component: <IntegrationsPage />,
+    Icon: {
+      active: (props) => <IoExtensionPuzzle {...props} />,
+      inactive: (props) => <IoExtensionPuzzleOutline {...props} />,
+    },
+    visibleOn: [],
   },
 ];

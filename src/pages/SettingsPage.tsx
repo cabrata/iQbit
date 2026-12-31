@@ -1,27 +1,28 @@
 import React, { Fragment, ReactElement, useState } from "react";
-import { useIsLargeScreen } from "../utils/screenSize";
 import {
   IoAlbums,
   IoChatbubble,
-  IoChevronBack,
   IoChevronForward,
   IoCog,
+  IoColorPalette,
   IoDownload,
   IoExtensionPuzzle,
   IoGitCompare,
   IoLink,
   IoLogoRss,
+  IoNewspaper,
   IoPhonePortrait,
   IoPricetags,
   IoSpeedometer,
-  IoText,
+  IoAddCircle,
 } from "react-icons/io5";
 import {
   Box,
   Button,
   Flex,
-  Grid,
   Heading,
+  SimpleGrid,
+  Text,
   useColorModeValue,
 } from "@chakra-ui/react";
 import { smartMap } from "../utils/smartMap";
@@ -31,299 +32,302 @@ import DownloadsPage from "../components/settings/Downloads/DownloadsPage";
 import SaveAndResetButtons from "../components/settings/SaveAndResetButtons";
 import ConnectionPage from "../components/settings/Connection/ConnectionPage";
 import SpeedPage from "../components/settings/Speed/SpeedPage";
-import RequestMoreSettings from "../components/settings/RequestMoreSettings";
+import BitTorrentPage from "../components/settings/BitTorrent/BitTorrentPage";
+import RssSettingsPage from "../components/settings/RSS/RssSettingsPage";
+import AdvancedSettingsPage from "../components/settings/Advanced/AdvancedSettingsPage";
+import AppearancePage from "../components/settings/Appearance/AppearancePage";
 import { logout } from "../components/Auth";
 import AllAnnouncementsPage from "../components/settings/AllAnnouncements";
 import SearchPluginsPage from "./SearchPluginsPage";
 import CategoriesPage from "./CategoriesPage";
-import FontSizeSelection from "./FontSizeSelection";
 import TabSelectorPage from "./TabSelectorPage";
-import { GlassContainer } from "../components/GlassContainer";
 import IntegrationsPage from "./IntegrationsPage";
+import TorrentCreatorPage from "./TorrentCreatorPage";
+import LogsPage from "./LogsPage";
+import PageHeader from "../components/PageHeader";
+import { useIsLargeScreen } from "../utils/screenSize";
 
-export interface SettingsPageProps { }
-
-type settingsPageNames =
-  | "Download"
-  | "Connection"
-  | "Speed"
-  | "BitTorrent"
-  | "RSS"
-  | "Web UI"
-  | "Advanced";
+export interface SettingsPageProps {}
 
 type SettingsPageObject = {
   icon: ReactElement;
   component: ReactElement;
   color: string;
-  group: "Other Settings" | "qBittorrent Settings";
+  group: "qBittorrent Settings" | "iQbit & Tools";
+  description: string;
   mobileOnly?: boolean;
 };
 
 const iconSize = 20;
 
-const SettingsPages: {
-  [i in string]: SettingsPageObject;
-} = {
+const SettingsPages: { [name: string]: SettingsPageObject } = {
+  Appearance: {
+    icon: <IoColorPalette size={iconSize} />,
+    component: <AppearancePage />,
+    color: "#007AFF",
+    group: "iQbit & Tools",
+    description: "Theme, Liquid Glass mode, and text scale",
+  },
   Download: {
     icon: <IoDownload size={iconSize} />,
     component: <DownloadsPage />,
-    color: "cyan.500",
+    color: "#098AC3",
     group: "qBittorrent Settings",
+    description: "Default paths, content layout, and TMM",
   },
   Connection: {
     icon: <IoLink size={iconSize} />,
     component: <ConnectionPage />,
-    color: "purple.500",
+    color: "#5856D6",
     group: "qBittorrent Settings",
+    description: "Ports, limits, proxy server, and IP filtering",
   },
   Speed: {
     icon: <IoSpeedometer size={iconSize} />,
     component: <SpeedPage />,
-    color: "green.600",
+    color: "#1F8A42",
     group: "qBittorrent Settings",
+    description: "Global and scheduled alternative rate limits",
   },
   BitTorrent: {
     icon: <IoGitCompare size={iconSize} />,
-    component: <RequestMoreSettings />,
-    color: "blue.500",
+    component: <BitTorrentPage />,
+    color: "#007AFF",
     group: "qBittorrent Settings",
+    description: "DHT, PeX, encryption, queueing, and seeding",
   },
   RSS: {
     icon: <IoLogoRss size={iconSize} />,
-    component: <RequestMoreSettings />,
-    color: "orange.500",
+    component: <RssSettingsPage />,
+    color: "#C26A00",
     group: "qBittorrent Settings",
+    description: "Feed polling and auto-download rules",
   },
   "Web UI": {
     icon: <IoAlbums size={iconSize} />,
     component: <WebUIPage />,
-    color: "pink.500",
+    color: "#C2185B",
     group: "qBittorrent Settings",
+    description: "Auth, HTTPS, CSRF, reverse proxy, and language",
   },
   Advanced: {
     icon: <IoCog size={iconSize} />,
-    component: <RequestMoreSettings />,
-    color: "gray.800",
+    component: <AdvancedSettingsPage />,
+    color: "#545458",
     group: "qBittorrent Settings",
-  },
-  "iQbit Updates": {
-    icon: <IoChatbubble size={iconSize} />,
-    component: <AllAnnouncementsPage />,
-    color: "telegram.600",
-    group: "Other Settings",
-  },
-  "Search Plugins": {
-    icon: <IoExtensionPuzzle size={iconSize} />,
-    component: <SearchPluginsPage />,
-    color: "orange.800",
-    group: "Other Settings",
-    mobileOnly: true,
-  },
-  Categories: {
-    icon: <IoPricetags size={iconSize} />,
-    component: <CategoriesPage />,
-    color: "red.900",
-    group: "Other Settings",
-    mobileOnly: true,
-  },
-  "Font Size": {
-    icon: <IoText size={iconSize} />,
-    component: <FontSizeSelection />,
-    color: "blue.700",
-    group: "Other Settings",
-    mobileOnly: true,
-  },
-  "Mobile Bottom Tabs": {
-    icon: <IoPhonePortrait size={iconSize} />,
-    component: <TabSelectorPage />,
-    color: "teal.600",
-    group: "Other Settings",
-    mobileOnly: true,
+    description: "Network bindings, disk I/O, and trackers",
   },
   Integrations: {
     icon: <IoExtensionPuzzle size={iconSize} />,
     component: <IntegrationsPage />,
-    color: "purple.600",
-    group: "Other Settings",
+    color: "#5856D6",
+    group: "iQbit & Tools",
+    description: "Sonarr and Radarr API connections",
   },
-};
-
-const SettingsHeader = ({
-  title,
-  onBackButtonPress,
-}: {
-  title: string;
-  onBackButtonPress?: () => void;
-}) => {
-  const isLarge = useIsLargeScreen();
-
-  if (!onBackButtonPress) {
-    return (
-      <Heading size={isLarge ? "xl" : "3xl"} mt={isLarge ? 0 : 5} mb={5}>
-        {title}
-      </Heading>
-    );
-  }
-
-  return (
-    <Flex
-      justifyContent={"center"}
-      alignItems={"center"}
-      pt={isLarge ? 0 : 7}
-      pb={5}
-      width={isLarge ? "calc(100% + (var(--chakra-space-5)) * 2)" : "100vw"}
-      position={isLarge ? "relative" : "fixed"}
-      left={isLarge ? -5 : 0}
-      zIndex={20}
-      data-group
-    >
-      <GlassContainer position={"absolute"} left={5} px={3} rounded={99999}>
-        <Button
-          size={"lg"}
-          variant={"unstyled"}
-          display={"flex"}
-          alignItems={"center"}
-          onClick={onBackButtonPress}
-          color={"text"}
-          _groupActive={{
-            transform: "scale(1.15)",
-            opacity: 1,
-            background: "transparent",
-          }}
-        >
-          <IoChevronBack size={18} />
-          Back
-        </Button>
-      </GlassContainer>
-      <Heading size={"md"} alignItems={"center"}>
-        {title}
-      </Heading>
-    </Flex>
-  );
+  "Mobile Bottom Tabs": {
+    icon: <IoPhonePortrait size={iconSize} />,
+    component: <TabSelectorPage />,
+    color: "#0F766E",
+    group: "iQbit & Tools",
+    description: "Customize mobile floating bar slots",
+  },
+  "Torrent Creator": {
+    icon: <IoAddCircle size={iconSize} />,
+    component: <TorrentCreatorPage />,
+    color: "#007AFF",
+    group: "iQbit & Tools",
+    description: "Build .torrent files from host or local files",
+    mobileOnly: true,
+  },
+  "Categories & Tags": {
+    icon: <IoPricetags size={iconSize} />,
+    component: <CategoriesPage />,
+    color: "#B42318",
+    group: "iQbit & Tools",
+    description: "Manage torrent categories and tags",
+    mobileOnly: true,
+  },
+  "Search Plugins": {
+    icon: <IoExtensionPuzzle size={iconSize} />,
+    component: <SearchPluginsPage />,
+    color: "#C26A00",
+    group: "iQbit & Tools",
+    description: "Install and toggle qBittorrent search plugins",
+    mobileOnly: true,
+  },
+  "Execution Logs": {
+    icon: <IoNewspaper size={iconSize} />,
+    component: <LogsPage />,
+    color: "#3A3A3C",
+    group: "iQbit & Tools",
+    description: "View daemon and peer logs",
+    mobileOnly: true,
+  },
+  "iQbit Updates": {
+    icon: <IoChatbubble size={iconSize} />,
+    component: <AllAnnouncementsPage />,
+    color: "#0062CC",
+    group: "iQbit & Tools",
+    description: "Release notes and announcements",
+  },
 };
 
 const SettingsPage = () => {
   const isLarge = useIsLargeScreen();
-  const [page, setPage] = useState<string>();
-  const mobileButtonBackground = useColorModeValue("white", "gray.900");
+  const [page, setPage] = useState<string | undefined>();
+  const cardBg = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.12)"
+  );
+  const mutedColor = useColorModeValue("#5B616E", "#A1A7B3");
+  const hoverBg = useColorModeValue("rgba(0, 122, 255, 0.05)", "rgba(255, 255, 255, 0.05)");
+
+  const visibleEntries = Object.entries(SettingsPages).filter(
+    ([, meta]) => !(isLarge && meta.mobileOnly)
+  );
 
   return (
     <SettingsProvider>
-      <SettingsHeader
+      <PageHeader
         title={page || "Settings"}
+        subtitle={
+          page
+            ? SettingsPages[page].description
+            : "Configure qBittorrent behavior, appearance, and tools"
+        }
         onBackButtonPress={page ? () => setPage(undefined) : undefined}
       />
-      <Flex minH={"100%"} flexDirection={"column"}>
-        {!!page && (
-          <Box flexGrow={2} pt={isLarge ? 0 : 24}>
-            {SettingsPages[page].component}
-          </Box>
-        )}
-        {!page &&
-          (isLarge ? (
-            <Box flexGrow={2}>
-              <Grid
-                gap={2}
-                pt={2}
-                width={"100%"}
-                justifyContent={"flex-start"}
-                templateColumns={"repeat( auto-fit, minmax(150px, 1fr) )"}
-              >
-                {Object.entries(SettingsPages).map(
-                  ([pageName, { icon, mobileOnly }]) =>
-                    !mobileOnly && (
-                      <Button
-                        minW={"150px"}
-                        gap={2}
-                        variant={"outline"}
-                        flexDirection={"column"}
-                        flexGrow={2}
-                        key={pageName}
-                        p={4}
-                        height={"100%"}
-                        onClick={() => setPage(pageName as settingsPageNames)}
-                        colorScheme={"blue"}
-                      >
-                        {icon}
-                        {pageName}
-                      </Button>
-                    )
-                )}
-              </Grid>
-            </Box>
-          ) : (
-            <Box flexGrow={2}>
-              <Flex mt={4} flexDirection={"column"}>
-                {smartMap(
-                  Object.entries(SettingsPages),
-                  (
-                    [pageName, { icon, color, group }],
-                    { isFirst, isLast, prevItem, nextItem }
-                  ) => {
-                    const groupFirst = isFirst || group !== prevItem?.[1].group;
-                    const groupLast = isLast || group !== nextItem?.[1].group;
 
-                    return (
-                      <Fragment key={pageName}>
-                        {group !== prevItem?.[1].group && (
-                          <Heading mt={!isFirst ? 10 : 3} mb={3}>
-                            {group}
-                          </Heading>
-                        )}
-                        <Button
-                          mb={-1}
-                          gap={2}
-                          variant={"outline"}
-                          justifyContent={"space-between"}
-                          flexGrow={2}
-                          px={4}
-                          py={3}
-                          height={"100%"}
-                          onClick={() => setPage(pageName as settingsPageNames)}
-                          rounded={0}
-                          roundedTop={groupFirst ? "lg" : undefined}
-                          roundedBottom={groupLast ? "lg" : undefined}
-                          backgroundColor={mobileButtonBackground}
-                          border={"none"}
-                          borderTop={groupFirst ? 0 : "1px"}
-                          borderTopColor={"grayAlpha.300"}
+      <Flex flexDirection="column" gap={4} w="100%">
+        {page ? (
+          <Box w="100%">{SettingsPages[page].component}</Box>
+        ) : isLarge ? (
+          <Flex flexDirection="column" gap={6}>
+            {(["iQbit & Tools", "qBittorrent Settings"] as const).map((group) => {
+              const items = visibleEntries.filter(([, meta]) => meta.group === group);
+              return (
+                <Box key={group}>
+                  <Heading as="h2" size="sm" color={mutedColor} mb={3}>
+                    {group}
+                  </Heading>
+                  <SimpleGrid columns={{ md: 2, xl: 3 }} spacing={3}>
+                    {items.map(([pageName, meta]) => (
+                      <Flex
+                        key={pageName}
+                        as="button"
+                        type="button"
+                        textAlign="left"
+                        bg={cardBg}
+                        border="1px solid"
+                        borderColor={borderColor}
+                        borderRadius="16px"
+                        p={4}
+                        alignItems="center"
+                        gap={3.5}
+                        transition="background-color 140ms ease, border-color 140ms ease"
+                        _hover={{ bg: hoverBg, borderColor: "blue.500" }}
+                        onClick={() => setPage(pageName)}
+                      >
+                        <Flex
+                          w="40px"
+                          h="40px"
+                          borderRadius="10px"
+                          bg={meta.color}
+                          color="white"
+                          alignItems="center"
+                          justifyContent="center"
+                          flexShrink={0}
+                          aria-hidden="true"
                         >
-                          <Flex as={"span"} alignItems={"center"}>
-                            <Box
-                              as={"span"}
-                              p={2}
-                              backgroundColor={color}
-                              rounded={"md"}
-                              color={"white"}
-                              mr={3}
-                            >
-                              {icon}
-                            </Box>
+                          {meta.icon}
+                        </Flex>
+                        <Box minW={0} flex={1}>
+                          <Text fontSize="sm" fontWeight={600} noOfLines={1}>
                             {pageName}
-                          </Flex>
-                          <IoChevronForward />
-                        </Button>
-                      </Fragment>
-                    );
-                  }
-                )}
-              </Flex>
-            </Box>
-          ))}
+                          </Text>
+                          <Text fontSize="xs" color={mutedColor} noOfLines={1}>
+                            {meta.description}
+                          </Text>
+                        </Box>
+                      </Flex>
+                    ))}
+                  </SimpleGrid>
+                </Box>
+              );
+            })}
+          </Flex>
+        ) : (
+          <Flex flexDirection="column" gap={5}>
+            {smartMap(
+              visibleEntries,
+              ([pageName, meta], { isFirst, isLast, prevItem, nextItem }) => {
+                const groupFirst = isFirst || meta.group !== prevItem?.[1].group;
+                const groupLast = isLast || meta.group !== nextItem?.[1].group;
+                return (
+                  <Fragment key={pageName}>
+                    {meta.group !== prevItem?.[1].group && (
+                      <Heading as="h2" size="sm" color={mutedColor} mt={!isFirst ? 3 : 0} mb={-3}>
+                        {meta.group}
+                      </Heading>
+                    )}
+                    <Button
+                      variant="ghost"
+                      justifyContent="space-between"
+                      w="100%"
+                      minH="58px"
+                      px={4}
+                      py={3}
+                      bg={cardBg}
+                      border="1px solid"
+                      borderColor={borderColor}
+                      borderTop={groupFirst ? "1px solid" : "none"}
+                      borderTopColor={borderColor}
+                      borderRadius={0}
+                      borderTopRadius={groupFirst ? "16px" : 0}
+                      borderBottomRadius={groupLast ? "16px" : 0}
+                      mt={groupFirst ? 0 : -5}
+                      onClick={() => setPage(pageName)}
+                    >
+                      <Flex as="span" alignItems="center" gap={3} minW={0}>
+                        <Flex
+                          as="span"
+                          w="34px"
+                          h="34px"
+                          borderRadius="9px"
+                          bg={meta.color}
+                          color="white"
+                          alignItems="center"
+                          justifyContent="center"
+                          flexShrink={0}
+                          aria-hidden="true"
+                        >
+                          {meta.icon}
+                        </Flex>
+                        <Text as="span" fontSize="sm" fontWeight={600} noOfLines={1}>
+                          {pageName}
+                        </Text>
+                      </Flex>
+                      <IoChevronForward aria-hidden="true" />
+                    </Button>
+                  </Fragment>
+                );
+              }
+            )}
+            <Button
+              w="100%"
+              minH="44px"
+              colorScheme="red"
+              variant="outline"
+              onClick={logout}
+            >
+              Log Out
+            </Button>
+          </Flex>
+        )}
+
         <SaveAndResetButtons />
       </Flex>
-
-      {!isLarge && !page && (
-        <Button
-          width={"100%"}
-          colorScheme={"red"}
-          variant={"ghost"}
-          onClick={logout}
-        >
-          Log Out
-        </Button>
-      )}
     </SettingsProvider>
   );
 };
