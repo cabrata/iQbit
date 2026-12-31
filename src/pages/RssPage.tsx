@@ -229,7 +229,7 @@ const RssPage: React.FC = () => {
       </Box>
 
       {tab === 0 && (
-        <>
+        <Box key="rss-feeds-panel" className="iqbit-tab-enter">
           {feedsLoading && (
             <Flex py={10} justifyContent="center" gap={2}>
               <Spinner size="sm" color="blue.500" />
@@ -452,11 +452,11 @@ const RssPage: React.FC = () => {
               </Box>
             </SimpleGrid>
           )}
-        </>
+        </Box>
       )}
 
       {tab === 1 && (
-        <>
+        <Box key="rss-rules-panel" className="iqbit-tab-enter">
           {rulesLoading && (
             <Flex py={10} justifyContent="center" gap={2}>
               <Spinner size="sm" color="blue.500" />
@@ -534,7 +534,7 @@ const RssPage: React.FC = () => {
               </Box>
             ))}
           </SimpleGrid>
-        </>
+        </Box>
       )}
 
       {/* Add Feed Sheet */}

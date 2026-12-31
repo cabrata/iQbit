@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
+  AlertIcon,
   Box,
   Button,
   Flex,
-  LightMode,
   Spinner,
   Text,
   useColorModeValue,
@@ -45,7 +46,12 @@ const TrendingPage = () => {
   const [selectedMovie, setSelectedMovie] = useState<MovieResult>();
   const movieBottomSheet = useDisclosure();
   const browserLanguage = getBrowserLanguage();
-  const { data: trendingMovies } = useQuery("getTrendingMovies", async () =>
+  const {
+    data: trendingMovies,
+    isLoading: moviesLoading,
+    isError: moviesError,
+    refetch: refetchMovies,
+  } = useQuery("getTrendingMovies", async () =>
     tmdbClient.trending({
       media_type: "movie",
       time_window: "day",
@@ -85,7 +91,12 @@ const TrendingPage = () => {
 
   const tvBottomSheet = useDisclosure();
   const [selectedTv, setSelectedTv] = useState<TvResult>();
-  const { data: trendingTv } = useQuery("getTrendingTv", async () =>
+  const {
+    data: trendingTv,
+    isLoading: tvLoading,
+    isError: tvError,
+    refetch: refetchTv,
+  } = useQuery("getTrendingTv", async () =>
     tmdbClient.trending({
       media_type: "tv",
       time_window: "day",
@@ -98,7 +109,8 @@ const TrendingPage = () => {
     TorrClient.getInstalledPlugins
   );
 
-  const bgColor = useColorModeValue("grayAlpha.200", "grayAlpha.400");
+  const bgColor = useColorModeValue("#F2F2F7", "#2C2C2E");
+  const mutedColor = useColorModeValue("#4B5563", "#A1A7B3");
 
   const push = useNavigate();
 
@@ -125,6 +137,19 @@ const TrendingPage = () => {
       </Box>
 
       {tab === 0 ? (
+        moviesLoading ? (
+          <Flex py={10} justifyContent="center" gap={2}>
+            <Spinner size="sm" color="blue.500" />
+            <Text fontSize="sm" color={mutedColor}>Loading trending movies...</Text>
+          </Flex>
+        ) : moviesError ? (
+          <Alert status="error" borderRadius="14px">
+            <AlertIcon />
+            <Text fontSize="sm" flex={1}>Unable to reach TMDB right now.</Text>
+            <Button size="sm" onClick={() => refetchMovies()}>Retry</Button>
+          </Alert>
+        ) : (
+        <Box key="trending-movies" className="iqbit-tab-enter">
         <PosterGrid
           list={(trendingMovies?.results as MovieResult[]) || []}
           keyExtractor={(item) =>
@@ -136,7 +161,6 @@ const TrendingPage = () => {
             small: smallImage + movie.poster_path || "",
           })}
           onSelect={(movie) => {
-            // FIX 2: Use original_title for search to find English torrents
             const searchTitle = movie?.original_title || movie?.title || "";
             getTorrs(
               `${searchTitle} ${movie?.release_date?.split("-")?.[0] || ""}`
@@ -145,7 +169,22 @@ const TrendingPage = () => {
             setSelectedMovie(movie);
           }}
         />
+        </Box>
+        )
       ) : tab === 1 ? (
+        tvLoading ? (
+          <Flex py={10} justifyContent="center" gap={2}>
+            <Spinner size="sm" color="blue.500" />
+            <Text fontSize="sm" color={mutedColor}>Loading trending TV shows...</Text>
+          </Flex>
+        ) : tvError ? (
+          <Alert status="error" borderRadius="14px">
+            <AlertIcon />
+            <Text fontSize="sm" flex={1}>Unable to reach TMDB right now.</Text>
+            <Button size="sm" onClick={() => refetchTv()}>Retry</Button>
+          </Alert>
+        ) : (
+        <Box key="trending-tv" className="iqbit-tab-enter">
         <PosterGrid
           list={(trendingTv?.results as TvResult[]) || []}
           keyExtractor={(show) =>
@@ -161,8 +200,10 @@ const TrendingPage = () => {
             tvBottomSheet.onOpen();
           }}
         />
+        </Box>
+        )
       ) : tab === 2 ? (
-        <Flex flexDir={"column"}>
+        <Flex key="trending-top" flexDir={"column"} className="iqbit-tab-enter">
           <PosterGrid
             list={(topMoviesData as MovieResult[]) || []}
             keyExtractor={(item) =>
@@ -208,8 +249,8 @@ const TrendingPage = () => {
               </Flex>
             ) : (TorrData?.movies?.[0]?.torrents?.length || 0) === 0 ? (
               <Flex flexDirection={"column"} gap={4} w={"100%"}>
-                <Text opacity={0.5}>
-                  YTS might have it but I did not find it automagically.
+                <Text color={mutedColor} fontSize="sm">
+                  YTS did not return a direct match. Try another search provider below.
                 </Text>
                 {providerMapper.map(([key, data]) => (
                   <Flex
@@ -226,25 +267,22 @@ const TrendingPage = () => {
                     maxWidth={{ base: "100%", lg: undefined }}
                   >
                     <Flex>{data.logo}</Flex>
-                    <LightMode>
-                      <Button
-                        colorScheme={"blue"}
-                        onClick={() =>
-                          push("/search", {
-                            replace: true,
-                            state: {
-                              provider: key,
-                              // FIX 4: Use original_title for external providers too
-                              query: `${selectedMovie?.original_title || selectedMovie?.title} ${
-                                selectedMovie?.release_date?.split("-")?.[0]
-                              }`,
-                            },
-                          })
-                        }
-                      >
-                        Search with {key}
-                      </Button>
-                    </LightMode>
+                    <Button
+                      colorScheme={"blue"}
+                      onClick={() =>
+                        push("/search", {
+                          replace: true,
+                          state: {
+                            provider: key,
+                            query: `${selectedMovie?.original_title || selectedMovie?.title} ${
+                              selectedMovie?.release_date?.split("-")?.[0]
+                            }`,
+                          },
+                        })
+                      }
+                    >
+                      Search with {key}
+                    </Button>
                   </Flex>
                 ))}
               </Flex>
@@ -317,20 +355,17 @@ const TrendingPage = () => {
                   maxWidth={{ base: "100%", lg: undefined }}
                 >
                   <Flex>{data.logo}</Flex>
-                  <LightMode>
-                    <Button
-                      colorScheme={"blue"}
-                      onClick={() =>
-                        push("/search", {
-                          replace: true,
-                          // FIX 5: Use original_name for TV shows
-                          state: { provider: key, query: selectedTv?.original_name || selectedTv?.name },
-                        })
-                      }
-                    >
-                      Search with {key}
-                    </Button>
-                  </LightMode>
+                  <Button
+                    colorScheme={"blue"}
+                    onClick={() =>
+                      push("/search", {
+                        replace: true,
+                        state: { provider: key, query: selectedTv?.original_name || selectedTv?.name },
+                      })
+                    }
+                  >
+                    Search with {key}
+                  </Button>
                 </Flex>
               ))}
             </Flex>

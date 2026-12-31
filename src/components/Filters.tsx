@@ -5,7 +5,6 @@ import {
   Button,
   Flex,
   Heading,
-  LightMode,
   Select,
   Text,
   useColorModeValue,
@@ -56,55 +55,66 @@ export const FilterHeading = ({
   indicator?: number;
 }) => (
   <Flex
-    p={5}
-    as={"button"}
+    px={4}
+    py={3.5}
+    as="button"
+    type="button"
+    aria-expanded={disclosure.isOpen}
     onClick={disclosure.onToggle}
-    width={"100%"}
-    rounded={6}
-    alignItems={"center"}
-    justifyContent={"space-between"}
+    w="100%"
+    rounded="12px"
+    alignItems="center"
+    justifyContent="space-between"
     gap={2}
   >
-    <Heading as={"span"} size={"sm"}>
+    <Heading as="span" size="sm" fontWeight={600}>
       Filters
-      <LightMode>
-        {indicator ? (
-          <Badge bgColor={"blue.500"} color={"white"} ml={3}>
-            {indicator}
-          </Badge>
-        ) : null}
-      </LightMode>
+      {indicator ? (
+        <Badge colorScheme="blue" borderRadius="full" ml={2}>
+          {indicator}
+        </Badge>
+      ) : null}
     </Heading>
-    {disclosure.isOpen ? <IoClose /> : <IoFilter />}
+    {disclosure.isOpen ? <IoClose aria-hidden="true" /> : <IoFilter aria-hidden="true" />}
   </Flex>
 );
 
 const Filters = (state: useFilterStateReturn) => {
   const filterDisclosure = useDisclosure();
-  const backgroundColor = useColorModeValue("blackAlpha.50", "grayAlpha.400");
+  const backgroundColor = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.12)"
+  );
 
   const inputSizes = { base: "md", lg: "sm" };
 
   return (
-    <Box bgColor={backgroundColor} rounded={6} width={"100%"}>
+    <Box
+      bgColor={backgroundColor}
+      border="1px solid"
+      borderColor={borderColor}
+      rounded="14px"
+      w="100%"
+    >
       <FilterHeading disclosure={filterDisclosure} />
       <Flex
         px={4}
         pb={4}
         hidden={!filterDisclosure.isOpen}
-        mt={3}
-        gap={5}
+        mt={1}
+        gap={3}
         wrap={{ base: "wrap", lg: "nowrap" }}
+        className="iqbit-tab-enter"
       >
-        <Flex width={"100%"}>
+        <Flex width="100%">
           {smartMap([...qualities], (qual, { isLast, isFirst }) => (
             <Button
               key={qual}
               width={{ base: "100%", lg: undefined }}
               size={inputSizes}
-              variant={state.qualitySelected !== qual ? "outline" : undefined}
-              isActive={state.qualitySelected === qual}
-              colorScheme={"blue"}
+              variant={state.qualitySelected === qual ? "solid" : "outline"}
+              colorScheme={state.qualitySelected === qual ? "blue" : "gray"}
               roundedRight={isFirst ? 0 : undefined}
               roundedLeft={isLast ? 0 : undefined}
               rounded={!isFirst && !isLast ? 0 : undefined}
@@ -119,21 +129,27 @@ const Filters = (state: useFilterStateReturn) => {
           ))}
         </Flex>
         <Select
-          width={"100%"}
+          width="100%"
           size={inputSizes}
-          placeholder={"Filter Sources..."}
+          aria-label="Filter sources"
+          placeholder="Filter Sources..."
           value={state.selectedSource}
           onChange={(event) => state.setSelectedSource(event.target.value)}
         >
-          {state.sourceList.map((source, index) => (
-            <option key={index}>{source}</option>
+          {state.sourceList.filter(Boolean).map((source, index) => (
+            <option key={index} value={source}>
+              {source}
+            </option>
           ))}
         </Select>
-        <Flex gap={2} alignItems={"center"} width={{ base: "100%", lg: "70%" }}>
-          <Text whiteSpace={"nowrap"}>Min Seeds</Text>
+        <Flex gap={2} alignItems="center" width={{ base: "100%", lg: "70%" }}>
+          <Text whiteSpace="nowrap" fontSize="sm">
+            Min Seeds
+          </Text>
           <Input
             min={0}
-            type={"number"}
+            type="number"
+            aria-label="Minimum seeds"
             size={inputSizes}
             value={state.minSeeds}
             onChange={(e) => state.setMinSeeds(e.target.value)}

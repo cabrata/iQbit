@@ -1,5 +1,6 @@
-import React, { Fragment, ReactElement, useState } from "react";
+import React, { ReactElement, useState } from "react";
 import {
+  IoAddCircle,
   IoAlbums,
   IoChatbubble,
   IoChevronForward,
@@ -14,18 +15,17 @@ import {
   IoPhonePortrait,
   IoPricetags,
   IoSpeedometer,
-  IoAddCircle,
 } from "react-icons/io5";
 import {
   Box,
   Button,
+  Divider,
   Flex,
   Heading,
   SimpleGrid,
   Text,
   useColorModeValue,
 } from "@chakra-ui/react";
-import { smartMap } from "../utils/smartMap";
 import WebUIPage from "../components/settings/WebUI/WebUIPage";
 import { SettingsProvider } from "../components/settings/useSettings";
 import DownloadsPage from "../components/settings/Downloads/DownloadsPage";
@@ -49,11 +49,13 @@ import { useIsLargeScreen } from "../utils/screenSize";
 
 export interface SettingsPageProps {}
 
+type SettingsGroup = "iQbit & Tools" | "qBittorrent Settings";
+
 type SettingsPageObject = {
   icon: ReactElement;
   component: ReactElement;
   color: string;
-  group: "qBittorrent Settings" | "iQbit & Tools";
+  group: SettingsGroup;
   description: string;
   mobileOnly?: boolean;
 };
@@ -66,7 +68,7 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
     component: <AppearancePage />,
     color: "#007AFF",
     group: "iQbit & Tools",
-    description: "Theme, Liquid Glass mode, and text scale",
+    description: "Theme, Liquid Glass mode, motion, and text scale",
   },
   Download: {
     icon: <IoDownload size={iconSize} />,
@@ -133,7 +135,7 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
   },
   "Torrent Creator": {
     icon: <IoAddCircle size={iconSize} />,
-    component: <TorrentCreatorPage />,
+    component: <TorrentCreatorPage embedded />,
     color: "#007AFF",
     group: "iQbit & Tools",
     description: "Build .torrent files from host or local files",
@@ -141,7 +143,7 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
   },
   "Categories & Tags": {
     icon: <IoPricetags size={iconSize} />,
-    component: <CategoriesPage />,
+    component: <CategoriesPage embedded />,
     color: "#B42318",
     group: "iQbit & Tools",
     description: "Manage torrent categories and tags",
@@ -149,7 +151,7 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
   },
   "Search Plugins": {
     icon: <IoExtensionPuzzle size={iconSize} />,
-    component: <SearchPluginsPage />,
+    component: <SearchPluginsPage embedded />,
     color: "#C26A00",
     group: "iQbit & Tools",
     description: "Install and toggle qBittorrent search plugins",
@@ -157,7 +159,7 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
   },
   "Execution Logs": {
     icon: <IoNewspaper size={iconSize} />,
-    component: <LogsPage />,
+    component: <LogsPage embedded />,
     color: "#3A3A3C",
     group: "iQbit & Tools",
     description: "View daemon and peer logs",
@@ -172,6 +174,8 @@ const SettingsPages: { [name: string]: SettingsPageObject } = {
   },
 };
 
+const GROUPS: SettingsGroup[] = ["iQbit & Tools", "qBittorrent Settings"];
+
 const SettingsPage = () => {
   const isLarge = useIsLargeScreen();
   const [page, setPage] = useState<string | undefined>();
@@ -180,8 +184,11 @@ const SettingsPage = () => {
     "rgba(60, 60, 67, 0.14)",
     "rgba(255, 255, 255, 0.12)"
   );
-  const mutedColor = useColorModeValue("#5B616E", "#A1A7B3");
-  const hoverBg = useColorModeValue("rgba(0, 122, 255, 0.05)", "rgba(255, 255, 255, 0.05)");
+  const mutedColor = useColorModeValue("#4B5563", "#A1A7B3");
+  const hoverBg = useColorModeValue(
+    "rgba(0, 122, 255, 0.05)",
+    "rgba(255, 255, 255, 0.05)"
+  );
 
   const visibleEntries = Object.entries(SettingsPages).filter(
     ([, meta]) => !(isLarge && meta.mobileOnly)
@@ -201,11 +208,15 @@ const SettingsPage = () => {
 
       <Flex flexDirection="column" gap={4} w="100%">
         {page ? (
-          <Box w="100%">{SettingsPages[page].component}</Box>
+          <Box key={page} w="100%" className="iqbit-tab-enter">
+            {SettingsPages[page].component}
+          </Box>
         ) : isLarge ? (
           <Flex flexDirection="column" gap={6}>
-            {(["iQbit & Tools", "qBittorrent Settings"] as const).map((group) => {
-              const items = visibleEntries.filter(([, meta]) => meta.group === group);
+            {GROUPS.map((group) => {
+              const items = visibleEntries.filter(
+                ([, meta]) => meta.group === group
+              );
               return (
                 <Box key={group}>
                   <Heading as="h2" size="sm" color={mutedColor} mb={3}>
@@ -225,7 +236,7 @@ const SettingsPage = () => {
                         p={4}
                         alignItems="center"
                         gap={3.5}
-                        transition="background-color 140ms ease, border-color 140ms ease"
+                        className="iqbit-card"
                         _hover={{ bg: hoverBg, borderColor: "blue.500" }}
                         onClick={() => setPage(pageName)}
                       >
@@ -259,61 +270,69 @@ const SettingsPage = () => {
           </Flex>
         ) : (
           <Flex flexDirection="column" gap={5}>
-            {smartMap(
-              visibleEntries,
-              ([pageName, meta], { isFirst, isLast, prevItem, nextItem }) => {
-                const groupFirst = isFirst || meta.group !== prevItem?.[1].group;
-                const groupLast = isLast || meta.group !== nextItem?.[1].group;
-                return (
-                  <Fragment key={pageName}>
-                    {meta.group !== prevItem?.[1].group && (
-                      <Heading as="h2" size="sm" color={mutedColor} mt={!isFirst ? 3 : 0} mb={-3}>
-                        {meta.group}
-                      </Heading>
-                    )}
-                    <Button
-                      variant="ghost"
-                      justifyContent="space-between"
-                      w="100%"
-                      minH="58px"
-                      px={4}
-                      py={3}
-                      bg={cardBg}
-                      border="1px solid"
-                      borderColor={borderColor}
-                      borderTop={groupFirst ? "1px solid" : "none"}
-                      borderTopColor={borderColor}
-                      borderRadius={0}
-                      borderTopRadius={groupFirst ? "16px" : 0}
-                      borderBottomRadius={groupLast ? "16px" : 0}
-                      mt={groupFirst ? 0 : -5}
-                      onClick={() => setPage(pageName)}
-                    >
-                      <Flex as="span" alignItems="center" gap={3} minW={0}>
-                        <Flex
-                          as="span"
-                          w="34px"
-                          h="34px"
-                          borderRadius="9px"
-                          bg={meta.color}
-                          color="white"
-                          alignItems="center"
-                          justifyContent="center"
-                          flexShrink={0}
-                          aria-hidden="true"
+            {GROUPS.map((group) => {
+              const items = visibleEntries.filter(
+                ([, meta]) => meta.group === group
+              );
+              if (items.length === 0) return null;
+              return (
+                <Box key={group}>
+                  <Heading as="h2" size="sm" color={mutedColor} mb={2.5} px={1}>
+                    {group}
+                  </Heading>
+                  <Box
+                    bg={cardBg}
+                    border="1px solid"
+                    borderColor={borderColor}
+                    borderRadius="16px"
+                    overflow="hidden"
+                  >
+                    {items.map(([pageName, meta], idx) => (
+                      <React.Fragment key={pageName}>
+                        {idx > 0 && <Divider borderColor={borderColor} />}
+                        <Button
+                          variant="ghost"
+                          justifyContent="space-between"
+                          w="100%"
+                          minH="58px"
+                          px={4}
+                          py={3}
+                          borderRadius={0}
+                          _hover={{ bg: hoverBg }}
+                          onClick={() => setPage(pageName)}
                         >
-                          {meta.icon}
-                        </Flex>
-                        <Text as="span" fontSize="sm" fontWeight={600} noOfLines={1}>
-                          {pageName}
-                        </Text>
-                      </Flex>
-                      <IoChevronForward aria-hidden="true" />
-                    </Button>
-                  </Fragment>
-                );
-              }
-            )}
+                          <Flex as="span" alignItems="center" gap={3} minW={0}>
+                            <Flex
+                              as="span"
+                              w="34px"
+                              h="34px"
+                              borderRadius="9px"
+                              bg={meta.color}
+                              color="white"
+                              alignItems="center"
+                              justifyContent="center"
+                              flexShrink={0}
+                              aria-hidden="true"
+                            >
+                              {meta.icon}
+                            </Flex>
+                            <Text
+                              as="span"
+                              fontSize="sm"
+                              fontWeight={600}
+                              noOfLines={1}
+                            >
+                              {pageName}
+                            </Text>
+                          </Flex>
+                          <IoChevronForward aria-hidden="true" />
+                        </Button>
+                      </React.Fragment>
+                    ))}
+                  </Box>
+                </Box>
+              );
+            })}
             <Button
               w="100%"
               minH="44px"

@@ -1,7 +1,7 @@
 import React from "react";
 import { Input, InputGroup, InputLeftAddon } from "@chakra-ui/input";
 import {
-  Button,
+  IconButton,
   InputRightAddon,
   useBoolean,
   useColorModeValue,
@@ -19,77 +19,83 @@ export interface InputProps {
 }
 
 const IosInput = (props: InputProps) => {
-  const bgColor = useColorModeValue("white", "black");
-  const [showTextInPassword, { toggle }] = useBoolean(props.password);
+  const bgColor = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.22)",
+    "rgba(255, 255, 255, 0.16)"
+  );
+  const labelColor = useColorModeValue("#374151", "#D1D5DB");
+  const invalidBg = useColorModeValue("#FEECEC", "rgba(217, 45, 32, 0.18)");
+  const [hidePassword, { toggle }] = useBoolean(props.password);
 
   const sharedAddonProps = {
-    color: "gray.500",
-    fontSize: "md",
-    justifyContent: "end",
+    color: labelColor,
+    fontSize: "sm",
+    fontWeight: 500,
+    justifyContent: "flex-end",
     background: "transparent",
-    borderWidth: 1,
-    borderColor: "grayAlpha.500",
+    borderWidth: "1px",
+    borderColor,
   };
 
   return (
     <InputGroup
       size="lg"
-      _invalid={{ backgroundColor: "red.200" }}
       bgColor={bgColor}
+      borderTopRadius={props.first ? "12px" : 0}
+      borderBottomRadius={props.last ? "12px" : 0}
+      _invalid={{ backgroundColor: invalidBg }}
     >
       <InputLeftAddon
         {...sharedAddonProps}
         width={props.labelWidth}
         borderBottomStyle={!props.last ? "none" : undefined}
-        borderBottomRadius={props.first ? 0 : undefined}
-        borderTopRadius={props.last ? 0 : undefined}
-        marginTop={!props.first ? -0.5 : undefined}
+        borderTopLeftRadius={props.first ? "12px" : 0}
+        borderBottomLeftRadius={props.last ? "12px" : 0}
+        marginTop={!props.first ? "-1px" : undefined}
       >
         {props.label}
       </InputLeftAddon>
       <Input
-        type={showTextInPassword ? "password" : "text"}
-        autoCapitalize={"off"}
+        type={hidePassword ? "password" : "text"}
+        autoCapitalize="off"
+        aria-label={props.label}
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
-        _focus={{
-          outline: "none",
-          shadow: "none",
-          borderWidth: 1,
-          borderColor: "grayAlpha.500",
-        }}
         fontSize="md"
+        bg="transparent"
         borderLeft="none"
         borderRight="none"
-        borderWidth={1}
-        borderColor={"grayAlpha.500"}
-        borderBottomRadius={props.first ? 0 : undefined}
-        borderTopRadius={props.last ? 0 : undefined}
-        marginTop={!props.first ? -0.5 : undefined}
-        _invalid={{}}
-        _groupInvalid={{ backgroundColor: "red.200" }}
+        borderWidth="1px"
+        borderColor={borderColor}
+        borderRadius={0}
+        borderBottomStyle={!props.last ? "none" : undefined}
+        marginTop={!props.first ? "-1px" : undefined}
+        _focus={{
+          borderColor: "blue.500",
+          boxShadow: "none",
+          zIndex: 1,
+        }}
       />
-
       <InputRightAddon
         {...sharedAddonProps}
-        width={20}
-        px={2}
-        borderLeft={"none"}
+        width="52px"
+        px={1.5}
+        justifyContent="center"
+        borderLeft="none"
         borderBottomStyle={!props.last ? "none" : undefined}
-        borderBottomRadius={props.first ? 0 : undefined}
-        borderTopRadius={props.last ? 0 : undefined}
-        marginTop={!props.first ? -0.5 : undefined}
+        borderTopRightRadius={props.first ? "12px" : 0}
+        borderBottomRightRadius={props.last ? "12px" : 0}
+        marginTop={!props.first ? "-1px" : undefined}
       >
         {props.password && (
-          <Button
-            my={1}
-            size={"sm"}
+          <IconButton
+            aria-label={hidePassword ? "Show password" : "Hide password"}
+            icon={hidePassword ? <IoEye size={18} /> : <IoEyeOff size={18} />}
+            size="sm"
+            variant="ghost"
             onClick={toggle}
-            variant={"ghost"}
-            colorScheme={"alphaGray"}
-          >
-            {showTextInPassword ? <IoEye /> : <IoEyeOff />}
-          </Button>
+          />
         )}
       </InputRightAddon>
     </InputGroup>

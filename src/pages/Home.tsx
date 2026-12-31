@@ -62,6 +62,7 @@ import { TorrClient } from "../utils/TorrClient";
 import { TorrSettingContentLayout, TorrTorrentInfo } from "../types";
 import stateDictionary from "../utils/StateDictionary";
 import { formatBytes, formatSpeed } from "../utils/createETAString";
+import { copyToClipboard } from "../utils/clipboard";
 import { useResponsiveLayout } from "../utils/screenSize";
 
 type SortKey =
@@ -405,12 +406,12 @@ const Home = () => {
 
   const handleCopyMagnet = useCallback(
     async (torrent: TorrTorrentInfo) => {
-      try {
-        await navigator.clipboard.writeText(
-          torrent.magnet_uri || `magnet:?xt=urn:btih:${torrent.hash}`
-        );
+      const ok = await copyToClipboard(
+        torrent.magnet_uri || `magnet:?xt=urn:btih:${torrent.hash}`
+      );
+      if (ok) {
         toast({ title: "Magnet URI copied", status: "success", duration: 1800 });
-      } catch {
+      } else {
         toast({ title: "Unable to copy magnet URI", status: "error", duration: 2200 });
       }
     },
@@ -1095,6 +1096,7 @@ const Home = () => {
             display="flex"
             flexDirection="column"
             overflow="hidden"
+            className="iqbit-panel-enter"
           >
             <TorrentInspector
               torrent={inspectedTorrent}

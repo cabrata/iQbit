@@ -12,34 +12,37 @@ export const StatWithIcon = ({
   lit?: boolean;
   loading?: boolean;
 }) => {
-  const TextColor = useColorModeValue("grayAlpha.500", "whiteAlpha.500");
-  const TextLitColor = useColorModeValue("gray.700", "whiteAlpha.900");
+  const mutedText = useColorModeValue("#4B5563", "#A1A7B3");
+  const litText = useColorModeValue("#111827", "#F2F2F7");
+  const mutedIcon = useColorModeValue("#6B7280", "#9CA3AF");
 
   return (
     <Flex
-      alignItems={"center"}
-      justifyContent={{ base: "center", lg: "flex-start" }}
+      alignItems="center"
+      justifyContent={{ base: "flex-start", lg: "flex-start" }}
+      minW={0}
     >
       <Box
-        opacity={"0.4"}
-        color={
-          lit ? "blue.500" : lit !== undefined ? "grayAlpha.500" : undefined
-        }
+        opacity={lit ? 0.95 : 0.78}
+        color={lit ? "blue.500" : mutedIcon}
+        display="flex"
+        alignItems="center"
+        flexShrink={0}
       >
         {icon}
       </Box>
       {loading ? (
-        <Spinner size={"sm"} ml={1} />
+        <Spinner size="sm" ml={1.5} />
       ) : (
         <Text
-          ml={1}
+          ml={1.5}
           fontWeight={500}
           noOfLines={1}
-          fontSize={"md"}
-          color={lit ? TextLitColor : lit !== undefined ? TextColor : undefined}
+          fontSize="sm"
+          color={lit ? litText : mutedText}
         >
           {label || (
-            <Text as={"span"} color={TextColor}>
+            <Text as="span" color={mutedText}>
               N/A
             </Text>
           )}

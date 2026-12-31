@@ -5,7 +5,6 @@ import {
   Button,
   Flex,
   Heading,
-  LightMode,
   Spinner,
   useColorModeValue,
   VStack,
@@ -135,15 +134,13 @@ const PluginSearch = (props: SearchProviderComponentProps) => {
               />
             </Flex>
           </Flex>
-          <LightMode>
-            <Button
-              leftIcon={<IoStop />}
-              colorScheme={"blue"}
-              onClick={() => stopSearch()}
-            >
-              Stop
-            </Button>
-          </LightMode>
+          <Button
+            leftIcon={<IoStop />}
+            colorScheme={"blue"}
+            onClick={() => stopSearch()}
+          >
+            Stop
+          </Button>
         </Flex>
       )}
       {(!data?.results?.length || true) && <Filters {...props.filterState} />}

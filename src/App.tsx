@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import {
   ChakraProvider,
   extendTheme,
+  theme as baseTheme,
   ThemeConfig,
   useColorMode,
 } from "@chakra-ui/react";
@@ -137,6 +138,18 @@ const queryClient = new QueryClient({
   },
 });
 
+const defaultSolidVariant = baseTheme.components.Button.variants?.solid;
+
+const fieldOutlineStyles = (props: any) => ({
+  field: {
+    borderColor: mode("rgba(60, 60, 67, 0.22)", "rgba(255, 255, 255, 0.16)")(props),
+    bg: mode("#FFFFFF", "rgba(255, 255, 255, 0.04)")(props),
+    _hover: {
+      borderColor: mode("rgba(60, 60, 67, 0.36)", "rgba(255, 255, 255, 0.28)")(props),
+    },
+  },
+});
+
 const theme = extendTheme({
   colors,
   breakpoints,
@@ -160,31 +173,108 @@ const theme = extendTheme({
         borderRadius: "10px",
       },
       variants: {
-        solid: (props: any) =>
-          props.colorScheme === "blue"
-            ? {
-                bg: "#007AFF",
-                color: "#FFFFFF",
-                _hover: { bg: "#0062CC", _disabled: { bg: "#007AFF", opacity: 0.45 } },
-                _active: { bg: "#004999" },
+        solid: (props: any) => {
+          if (props.colorScheme === "blue") {
+            return {
+              bg: "#007AFF",
+              color: "#FFFFFF",
+              _hover: {
+                bg: "#0062CC",
                 _disabled: { bg: "#007AFF", opacity: 0.45 },
-              }
-            : {},
+              },
+              _active: { bg: "#004999" },
+              _disabled: { bg: "#007AFF", opacity: 0.45 },
+            };
+          }
+          if (props.colorScheme === "gray" || !props.colorScheme) {
+            return {
+              bg: mode("#E5E5EA", "#2C2C2E")(props),
+              color: mode("#111827", "#F2F2F7")(props),
+              _hover: {
+                bg: mode("#D1D1D6", "#3A3A3C")(props),
+                _disabled: { bg: mode("#E5E5EA", "#2C2C2E")(props), opacity: 0.45 },
+              },
+              _active: {
+                bg: mode("#C7C7CC", "#48484A")(props),
+              },
+            };
+          }
+          if (typeof defaultSolidVariant === "function") {
+            return defaultSolidVariant(props);
+          }
+          return defaultSolidVariant || {};
+        },
+        outline: (props: any) => {
+          if (props.colorScheme === "gray" || !props.colorScheme) {
+            return {
+              borderColor: mode("rgba(60, 60, 67, 0.24)", "rgba(255, 255, 255, 0.2)")(props),
+              color: mode("#111827", "#F2F2F7")(props),
+              _hover: {
+                bg: mode("rgba(15, 23, 42, 0.05)", "rgba(255, 255, 255, 0.08)")(props),
+              },
+              _active: {
+                bg: mode("rgba(15, 23, 42, 0.09)", "rgba(255, 255, 255, 0.13)")(props),
+              },
+            };
+          }
+          const baseOutline = baseTheme.components.Button.variants?.outline;
+          if (typeof baseOutline === "function") return baseOutline(props);
+          return baseOutline || {};
+        },
       },
+    },
+    Switch: {
+      baseStyle: (props: any) => ({
+        track: {
+          bg: mode("#C7C7CC", "#3A3A3C")(props),
+          _checked: {
+            bg: "#007AFF",
+          },
+        },
+        thumb: {
+          bg: "#FFFFFF",
+          boxShadow: "0 1px 3px rgba(0, 0, 0, 0.24)",
+        },
+      }),
+    },
+    Progress: {
+      baseStyle: (props: any) => ({
+        track: {
+          bg: mode("#E5E5EA", "#2C2C2E")(props),
+        },
+        filledTrack: {
+          transition: "width 320ms cubic-bezier(0.22, 1, 0.36, 1)",
+        },
+      }),
     },
     Input: {
       defaultProps: {
         focusBorderColor: "blue.500",
+      },
+      variants: {
+        outline: fieldOutlineStyles,
       },
     },
     Select: {
       defaultProps: {
         focusBorderColor: "blue.500",
       },
+      variants: {
+        outline: fieldOutlineStyles,
+      },
     },
     Textarea: {
       defaultProps: {
         focusBorderColor: "blue.500",
+      },
+      variants: {
+        outline: (props: any) => ({
+          borderColor: mode("rgba(60, 60, 67, 0.22)", "rgba(255, 255, 255, 0.16)")(props),
+          bg: mode("#FFFFFF", "rgba(255, 255, 255, 0.04)")(props),
+          _hover: {
+            borderColor: mode("rgba(60, 60, 67, 0.36)", "rgba(255, 255, 255, 0.28)")(props),
+          },
+        }),
       },
     },
   },
@@ -198,7 +288,7 @@ const ThemeColorSync: React.FC = () => {
     document.documentElement.style.colorScheme = colorMode;
 
     const hex = colorMode === "dark" ? "#000000" : "#F2F2F7";
-    let metas = document.querySelectorAll('meta[name="theme-color"]');
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
     if (metas.length === 0) {
       const m = document.createElement("meta");
       m.name = "theme-color";

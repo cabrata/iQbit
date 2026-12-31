@@ -104,7 +104,7 @@ const TorrentBox = memo(
         borderColor={isActiveInspector || isSelected ? "blue.500" : borderColor}
         borderRadius="16px"
         p={4}
-        transition="border-color 150ms ease, background-color 150ms ease"
+        className="iqbit-card"
       >
         <Flex alignItems="flex-start" gap={3}>
           {(bulkMode || isSelected) && onToggleSelect && (

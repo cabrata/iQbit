@@ -31,7 +31,7 @@ interface Offset {
 }
 
 const DraggableTransferPill: React.FC = () => {
-  const { showDesktopPill } = useLiquidGlass();
+  const { showDesktopPill, reduceMotion } = useLiquidGlass();
   const {
     serverState,
     toggleAltSpeed,
@@ -44,6 +44,7 @@ const DraggableTransferPill: React.FC = () => {
 
   const pillRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const sheenRafRef = useRef<number | null>(null);
   const offsetRef = useRef<Offset>({ x: 0, y: 0 });
   const dragRef = useRef({
     active: false,
@@ -67,7 +68,6 @@ const DraggableTransferPill: React.FC = () => {
     const width = el.offsetWidth || 320;
     const height = el.offsetHeight || 52;
     const margin = 12;
-    // Anchored at right: 24px, bottom: 20px
     const minX = -(window.innerWidth - width - 24 - margin);
     const maxX = 24 - margin;
     const minY = -(window.innerHeight - height - 20 - margin);
@@ -78,19 +78,23 @@ const DraggableTransferPill: React.FC = () => {
     };
   }, []);
 
-  const applyTransform = useCallback((pos: Offset, immediate = false) => {
-    const el = pillRef.current;
-    if (!el) return;
-    offsetRef.current = pos;
-    if (immediate) {
-      el.style.transition = "none";
-    } else {
-      el.style.transition = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
-    }
-    el.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(
-      1
-    )}px, 0)`;
-  }, []);
+  const applyTransform = useCallback(
+    (pos: Offset, immediate = false, scale = 1) => {
+      const el = pillRef.current;
+      if (!el) return;
+      offsetRef.current = pos;
+      if (immediate || reduceMotion) {
+        el.style.transition = "none";
+      } else {
+        el.style.transition = "transform 320ms cubic-bezier(0.22, 1, 0.36, 1)";
+      }
+      const scalePart = !reduceMotion && scale !== 1 ? ` scale(${scale})` : "";
+      el.style.transform = `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(
+        1
+      )}px, 0)${scalePart}`;
+    },
+    [reduceMotion]
+  );
 
   useEffect(() => {
     if (!showDesktopPill) return;
@@ -114,14 +118,28 @@ const DraggableTransferPill: React.FC = () => {
     return () => {
       window.removeEventListener("resize", onResize);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (sheenRafRef.current !== null) cancelAnimationFrame(sheenRafRef.current);
     };
   }, [showDesktopPill, clampOffset, applyTransform]);
 
   if (!showDesktopPill) return null;
 
+  const updateSheen = (clientX: number, clientY: number) => {
+    if (reduceMotion) return;
+    const el = pillRef.current;
+    if (!el) return;
+    if (sheenRafRef.current !== null) cancelAnimationFrame(sheenRafRef.current);
+    sheenRafRef.current = requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      const xPct = Math.max(0, Math.min(100, ((clientX - rect.left) / Math.max(1, rect.width)) * 100));
+      const yPct = Math.max(0, Math.min(100, ((clientY - rect.top) / Math.max(1, rect.height)) * 100));
+      el.style.setProperty("--sheen-x", `${xPct.toFixed(1)}%`);
+      el.style.setProperty("--sheen-y", `${yPct.toFixed(1)}%`);
+    });
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    // Allow clicking inner buttons directly without initiating drag
     if ((e.target as HTMLElement).closest("button")) return;
 
     dragRef.current = {
@@ -134,9 +152,11 @@ const DraggableTransferPill: React.FC = () => {
     };
     pillRef.current?.setPointerCapture(e.pointerId);
     pillRef.current?.setAttribute("data-dragging", "true");
+    applyTransform(offsetRef.current, true, 1.03);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    updateSheen(e.clientX, e.clientY);
     const st = dragRef.current;
     if (!st.active || e.pointerId !== st.pointerId) return;
     const dx = e.clientX - st.startX;
@@ -145,7 +165,8 @@ const DraggableTransferPill: React.FC = () => {
     rafRef.current = requestAnimationFrame(() => {
       applyTransform(
         clampOffset({ x: st.origX + dx, y: st.origY + dy }),
-        true
+        true,
+        1.03
       );
     });
   };
@@ -161,7 +182,7 @@ const DraggableTransferPill: React.FC = () => {
     }
     pillRef.current?.removeAttribute("data-dragging");
     const clamped = clampOffset(offsetRef.current);
-    applyTransform(clamped, false);
+    applyTransform(clamped, false, 1);
     try {
       window.localStorage.setItem(PILL_POS_KEY, JSON.stringify(clamped));
     } catch {
@@ -169,8 +190,13 @@ const DraggableTransferPill: React.FC = () => {
     }
   };
 
+  const handlePointerLeave = () => {
+    pillRef.current?.style.setProperty("--sheen-x", "50%");
+    pillRef.current?.style.setProperty("--sheen-y", "0%");
+  };
+
   const resetPosition = () => {
-    applyTransform({ x: 0, y: 0 }, false);
+    applyTransform({ x: 0, y: 0 }, false, 1);
     try {
       window.localStorage.removeItem(PILL_POS_KEY);
     } catch {
@@ -200,6 +226,7 @@ const DraggableTransferPill: React.FC = () => {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onPointerLeave={handlePointerLeave}
       onDoubleClick={(e) => {
         if (!(e.target as HTMLElement).closest("button")) {
           resetPosition();
@@ -227,7 +254,7 @@ const DraggableTransferPill: React.FC = () => {
           </Text>
         </Flex>
         <Flex alignItems="center" gap={1} fontSize="xs" fontWeight={600} color={textColor}>
-          <IoArrowUp size={13} color="#1F9D45" aria-hidden="true" />
+          <IoArrowUp size={13} color="#1F8A42" aria-hidden="true" />
           <Text as="span" whiteSpace="nowrap">
             {formatSpeed(serverState.up_info_speed)}
           </Text>
@@ -299,10 +326,7 @@ const DraggableTransferPill: React.FC = () => {
             icon={<IoAdd size={19} />}
             size="sm"
             borderRadius="full"
-            bg="#007AFF"
-            color="white"
-            _hover={{ bg: "#0062CC" }}
-            _active={{ bg: "#004999" }}
+            colorScheme="blue"
             onClick={() => {
               navigate("/");
               addModalDisclosure.onOpen();

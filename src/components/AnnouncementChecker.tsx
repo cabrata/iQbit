@@ -31,7 +31,7 @@ const AnnouncementChecker = ({ children }: PropsWithChildren<{}>) => {
   const isLarge = useIsLargeScreen();
 
   const containerStyle = {
-    marginBottom: isLarge ? 10 : 24,
+    marginTop: isLarge ? 4 : 12,
   };
 
   useQuery("getAnnouncements", getAnnouncements, {
@@ -47,6 +47,7 @@ const AnnouncementChecker = ({ children }: PropsWithChildren<{}>) => {
           title: newUserToast?.title,
           description: newUserToast?.body,
           status: newUserToast?.type,
+          position: "top-right",
           isClosable: true,
           duration: null,
           containerStyle,
@@ -59,6 +60,7 @@ const AnnouncementChecker = ({ children }: PropsWithChildren<{}>) => {
           title: lastToast?.title,
           description: lastToast?.body,
           status: lastToast?.type,
+          position: "top-right",
           isClosable: true,
           containerStyle,
         });

@@ -2,16 +2,25 @@
   --iqbit-canvas: #f2f2f7;
   --iqbit-surface: #ffffff;
   --iqbit-surface-muted: #e9e9ef;
-  --iqbit-border: rgba(60, 60, 67, 0.14);
+  --iqbit-border: rgba(60, 60, 67, 0.16);
   --iqbit-accent: #007aff;
-  --iqbit-glass-bg: rgba(246, 248, 255, 0.62);
-  --iqbit-glass-border: rgba(255, 255, 255, 0.88);
+
+  /* Floating Liquid Glass chrome (bottom bar, draggable dock) */
+  --iqbit-glass-bg: rgba(242, 246, 255, 0.72);
+  --iqbit-glass-border: rgba(15, 23, 42, 0.14);
   --iqbit-glass-edge-shadow: rgba(15, 23, 42, 0.16);
   --iqbit-glass-specular: rgba(255, 255, 255, 0.96);
-  --iqbit-glass-inner-dark: rgba(15, 23, 42, 0.1);
-  --iqbit-lens-bg: rgba(255, 255, 255, 0.78);
-  --iqbit-lens-border: rgba(255, 255, 255, 0.98);
+  --iqbit-glass-inner-dark: rgba(15, 23, 42, 0.08);
+  --iqbit-lens-bg: rgba(255, 255, 255, 0.9);
+  --iqbit-lens-border: rgba(15, 23, 42, 0.08);
   --iqbit-lens-shadow: rgba(15, 23, 42, 0.18);
+
+  /* Embedded SegmentedPicker track (inside solid cards/drawers) */
+  --iqbit-seg-bg: rgba(116, 124, 140, 0.15);
+  --iqbit-seg-border: rgba(15, 23, 42, 0.12);
+  --iqbit-seg-lens-bg: rgba(255, 255, 255, 0.96);
+  --iqbit-seg-lens-border: rgba(15, 23, 42, 0.08);
+  --iqbit-seg-lens-shadow: rgba(15, 23, 42, 0.14);
 }
 
 [data-theme="dark"] {
@@ -19,14 +28,21 @@
   --iqbit-surface: #1c1c1e;
   --iqbit-surface-muted: #2c2c2e;
   --iqbit-border: rgba(255, 255, 255, 0.12);
-  --iqbit-glass-bg: rgba(28, 30, 36, 0.64);
+
+  --iqbit-glass-bg: rgba(28, 30, 36, 0.68);
   --iqbit-glass-border: rgba(255, 255, 255, 0.24);
   --iqbit-glass-edge-shadow: rgba(0, 0, 0, 0.52);
   --iqbit-glass-specular: rgba(255, 255, 255, 0.44);
   --iqbit-glass-inner-dark: rgba(0, 0, 0, 0.42);
-  --iqbit-lens-bg: rgba(255, 255, 255, 0.17);
+  --iqbit-lens-bg: rgba(255, 255, 255, 0.18);
   --iqbit-lens-border: rgba(255, 255, 255, 0.36);
   --iqbit-lens-shadow: rgba(0, 0, 0, 0.42);
+
+  --iqbit-seg-bg: rgba(255, 255, 255, 0.08);
+  --iqbit-seg-border: rgba(255, 255, 255, 0.14);
+  --iqbit-seg-lens-bg: rgba(255, 255, 255, 0.2);
+  --iqbit-seg-lens-border: rgba(255, 255, 255, 0.34);
+  --iqbit-seg-lens-shadow: rgba(0, 0, 0, 0.36);
 }
 
 html,
@@ -97,20 +113,36 @@ textarea:focus-visible,
   scrollbar-width: none;
 }
 
-/* Liquid Glass outer floating chrome (R-10 dose cap: floating nav/picker/dock only) */
+/* Liquid Glass outer floating chrome (R-10 dose cap: floating nav/dock only) */
 .liquid-glass-surface {
   position: relative;
-  background: var(--iqbit-glass-bg);
+  background:
+    radial-gradient(
+      140px 64px at var(--sheen-x, 50%) var(--sheen-y, 0%),
+      rgba(255, 255, 255, 0.34),
+      rgba(255, 255, 255, 0) 75%
+    ),
+    var(--iqbit-glass-bg);
   border: 1px solid var(--iqbit-glass-border);
   box-shadow:
-    0 10px 28px -8px var(--iqbit-glass-edge-shadow),
+    0 12px 30px -8px var(--iqbit-glass-edge-shadow),
     0 2px 6px -1px var(--iqbit-glass-edge-shadow),
-    inset 0 1px 0.5px var(--iqbit-glass-specular),
+    inset 0 1.5px 1px var(--iqbit-glass-specular),
     inset 0 -1px 1px var(--iqbit-glass-inner-dark);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
   contain: layout style paint;
-  transition: box-shadow 220ms ease, background-color 220ms ease, border-color 220ms ease;
+  transition: box-shadow 220ms ease, background-color 220ms ease, border-color 220ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] .liquid-glass-surface {
+  background:
+    radial-gradient(
+      140px 64px at var(--sheen-x, 50%) var(--sheen-y, 0%),
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0) 75%
+    ),
+    var(--iqbit-glass-bg);
 }
 
 @supports (backdrop-filter: url("#iqbit-glass-bar")) {
@@ -132,6 +164,15 @@ textarea:focus-visible,
   box-shadow: 0 8px 24px -8px var(--iqbit-glass-edge-shadow);
 }
 
+/* Embedded SegmentedPicker track (crisp recessed well inside solid cards/modals) */
+.liquid-glass-embedded {
+  position: relative;
+  background: var(--iqbit-seg-bg);
+  border: 1px solid var(--iqbit-seg-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  contain: layout style paint;
+}
+
 /* Sliding / draggable Liquid Glass active lens pill inside tracks */
 .liquid-glass-track {
   position: relative;
@@ -151,35 +192,72 @@ textarea:focus-visible,
   background:
     radial-gradient(
       90px 48px at var(--sheen-x, 30%) var(--sheen-y, 20%),
-      rgba(255, 255, 255, 0.55),
+      rgba(255, 255, 255, 0.72),
       rgba(255, 255, 255, 0) 70%
     ),
     var(--iqbit-lens-bg);
   border: 1px solid var(--iqbit-lens-border);
   box-shadow:
-    0 4px 14px -4px var(--iqbit-lens-shadow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -1px 1.5px rgba(0, 0, 0, 0.1);
+    0 4px 12px -3px var(--iqbit-lens-shadow),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.08);
   transform-origin: center center;
   will-change: transform, width;
   transition:
     transform 380ms cubic-bezier(0.32, 1.32, 0.52, 1),
     width 300ms cubic-bezier(0.32, 1.32, 0.52, 1),
-    box-shadow 180ms ease;
+    box-shadow 180ms ease,
+    opacity 160ms ease;
+}
+
+.liquid-glass-embedded .liquid-glass-lens {
+  background:
+    radial-gradient(
+      90px 42px at var(--sheen-x, 32%) var(--sheen-y, 18%),
+      rgba(255, 255, 255, 0.65),
+      rgba(255, 255, 255, 0) 70%
+    ),
+    var(--iqbit-seg-lens-bg);
+  border-color: var(--iqbit-seg-lens-border);
+  box-shadow:
+    0 2px 8px -2px var(--iqbit-seg-lens-shadow),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
 }
 
 [data-theme="dark"] .liquid-glass-lens {
   background:
     radial-gradient(
       90px 48px at var(--sheen-x, 30%) var(--sheen-y, 20%),
-      rgba(255, 255, 255, 0.24),
+      rgba(255, 255, 255, 0.28),
       rgba(255, 255, 255, 0) 70%
     ),
     var(--iqbit-lens-bg);
   box-shadow:
     0 4px 14px -4px var(--iqbit-lens-shadow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.35),
-    inset 0 -1px 1.5px rgba(0, 0, 0, 0.3);
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme="dark"] .liquid-glass-embedded .liquid-glass-lens {
+  background:
+    radial-gradient(
+      90px 42px at var(--sheen-x, 32%) var(--sheen-y, 18%),
+      rgba(255, 255, 255, 0.26),
+      rgba(255, 255, 255, 0) 70%
+    ),
+    var(--iqbit-seg-lens-bg);
+  border-color: var(--iqbit-seg-lens-border);
+  box-shadow:
+    0 3px 10px -2px var(--iqbit-seg-lens-shadow),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.38);
+}
+
+/* Tactile iOS press swell before dragging */
+.liquid-glass-lens[data-pressed="true"] {
+  box-shadow:
+    0 8px 20px -4px var(--iqbit-lens-shadow),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.92);
 }
 
 @supports (backdrop-filter: url("#iqbit-glass-lens")) {
@@ -191,15 +269,35 @@ textarea:focus-visible,
 .liquid-glass-lens[data-dragging="true"] {
   transition: none;
   box-shadow:
-    0 10px 24px -6px var(--iqbit-lens-shadow),
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.9),
+    0 12px 26px -6px var(--iqbit-lens-shadow),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
     inset 0 -1px 2px rgba(0, 0, 0, 0.14);
 }
 
+/* Gentle spring jelly settle when lens snaps to a new tab */
+@keyframes iqbit-lens-pop {
+  0% {
+    scale: 1 1;
+  }
+  42% {
+    scale: 1.05 0.94;
+  }
+  72% {
+    scale: 0.985 1.02;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+
+.liquid-glass-lens.iqbit-lens-pop {
+  animation: iqbit-lens-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 [data-glass-mode="solid"] .liquid-glass-lens {
-  background: var(--iqbit-surface-muted);
+  background: var(--iqbit-surface);
   border-color: var(--iqbit-border);
-  box-shadow: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .liquid-draggable {
@@ -212,9 +310,73 @@ textarea:focus-visible,
 .liquid-draggable[data-dragging="true"] {
   cursor: grabbing !important;
   box-shadow:
-    0 18px 40px -10px var(--iqbit-glass-edge-shadow),
-    0 4px 12px -2px var(--iqbit-glass-edge-shadow),
+    0 20px 44px -10px var(--iqbit-glass-edge-shadow),
+    0 4px 14px -2px var(--iqbit-glass-edge-shadow),
     inset 0 1.5px 1px var(--iqbit-glass-specular);
+}
+
+/* Lightweight GPU-only page, panel, tab, and card micro-animations */
+@keyframes iqbit-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes iqbit-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes iqbit-tab-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.iqbit-page-enter {
+  animation: iqbit-fade-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iqbit-panel-enter {
+  animation: iqbit-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iqbit-tab-enter {
+  animation: iqbit-tab-fade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iqbit-card {
+  transition:
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .iqbit-card:hover {
+    box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.22);
+  }
+}
+
+.iqbit-card:active {
+  transform: scale(0.992);
 }
 
 /* Accessibility: respect reduced transparency & motion preferences (R-39) */
@@ -226,7 +388,7 @@ textarea:focus-visible,
   }
 
   .liquid-glass-lens {
-    background: var(--iqbit-surface-muted);
+    background: var(--iqbit-surface);
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -234,7 +396,33 @@ textarea:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-glass-surface,
-  .liquid-glass-lens {
+  .liquid-glass-lens,
+  .iqbit-card,
+  .iqbit-page-enter,
+  .iqbit-panel-enter,
+  .iqbit-tab-enter,
+  [role="progressbar"] > div {
     transition: none !important;
+    animation: none !important;
   }
+
+  .iqbit-card:active {
+    transform: none !important;
+  }
+}
+
+/* Explicit user Reduce Animations setting */
+[data-reduce-motion="true"] .liquid-glass-surface,
+[data-reduce-motion="true"] .liquid-glass-lens,
+[data-reduce-motion="true"] .iqbit-card,
+[data-reduce-motion="true"] .iqbit-page-enter,
+[data-reduce-motion="true"] .iqbit-panel-enter,
+[data-reduce-motion="true"] .iqbit-tab-enter,
+[data-reduce-motion="true"] [role="progressbar"] > div {
+  transition: none !important;
+  animation: none !important;
+}
+
+[data-reduce-motion="true"] .iqbit-card:active {
+  transform: none !important;
 }

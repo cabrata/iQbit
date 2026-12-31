@@ -1,6 +1,7 @@
 /**
  * Pure TypeScript BitTorrent v1 (.torrent) creator for in-browser hashing.
- * Uses chunked reads and WebCrypto SHA-1 so large files stay memory-safe.
+ * Uses chunked reads and WebCrypto SHA-1 when available (HTTPS / localhost),
+ * with a pure-JS FIPS 180-4 SHA-1 fallback for plain HTTP LAN deployments.
  */
 
 type BencodeValue =
@@ -63,6 +64,116 @@ function bytesToHex(bytes: Uint8Array): string {
     out += bytes[i].toString(16).padStart(2, "0");
   }
   return out;
+}
+
+/**
+ * Pure TypeScript FIPS 180-4 SHA-1 implementation (ES5-safe, zero dependencies).
+ * Used automatically when WebCrypto crypto.subtle is unavailable (e.g. HTTP LAN).
+ */
+export function sha1Pure(data: Uint8Array): Uint8Array {
+  const len = data.length;
+  const bitLenHi = Math.floor((len * 8) / 0x100000000);
+  const bitLenLo = (len * 8) >>> 0;
+
+  // Pad with 0x80, zeros, then 64-bit big-endian bit length
+  const paddedLen = Math.ceil((len + 9) / 64) * 64;
+  const padded = new Uint8Array(paddedLen);
+  padded.set(data, 0);
+  padded[len] = 0x80;
+
+  const view = new DataView(padded.buffer);
+  view.setUint32(paddedLen - 8, bitLenHi, false);
+  view.setUint32(paddedLen - 4, bitLenLo, false);
+
+  let h0 = 0x67452301;
+  let h1 = 0xefcdab89;
+  let h2 = 0x98badcfe;
+  let h3 = 0x10325476;
+  let h4 = 0xc3d2e1f0;
+
+  const w = new Int32Array(80);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getInt32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 80; i++) {
+      const n = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+      w[i] = (n << 1) | (n >>> 31);
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+
+    for (let i = 0; i < 80; i++) {
+      let f = 0;
+      let k = 0;
+      if (i < 20) {
+        f = (b & c) | (~b & d);
+        k = 0x5a827999;
+      } else if (i < 40) {
+        f = b ^ c ^ d;
+        k = 0x6ed9eba1;
+      } else if (i < 60) {
+        f = (b & c) | (b & d) | (c & d);
+        k = 0x8f1bbcdc;
+      } else {
+        f = b ^ c ^ d;
+        k = 0xca62c1d6;
+      }
+
+      const temp = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) | 0;
+      e = d;
+      d = c;
+      c = (b << 30) | (b >>> 2);
+      b = a;
+      a = temp;
+    }
+
+    h0 = (h0 + a) | 0;
+    h1 = (h1 + b) | 0;
+    h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0;
+  }
+
+  const digest = new Uint8Array(20);
+  const outView = new DataView(digest.buffer);
+  outView.setInt32(0, h0, false);
+  outView.setInt32(4, h1, false);
+  outView.setInt32(8, h2, false);
+  outView.setInt32(12, h3, false);
+  outView.setInt32(16, h4, false);
+  return digest;
+}
+
+async function sha1Digest(
+  bytes: Uint8Array,
+  yieldCounter: { n: number }
+): Promise<Uint8Array> {
+  const hasSubtle =
+    typeof crypto !== "undefined" &&
+    Boolean(crypto.subtle) &&
+    typeof crypto.subtle.digest === "function";
+
+  if (hasSubtle) {
+    const bufferSlice = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength
+    );
+    const digest = await crypto.subtle.digest("SHA-1", bufferSlice);
+    return new Uint8Array(digest);
+  }
+
+  // Fallback for non-secure HTTP origins where WebCrypto subtle is undefined
+  yieldCounter.n += 1;
+  if (yieldCounter.n % 2 === 0) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+  return sha1Pure(bytes);
 }
 
 export function pickAutoPieceLength(totalSize: number): number {
@@ -132,6 +243,7 @@ export async function createLocalTorrent(
 
   // Hash piece stream across all selected files without loading all files into RAM
   const pieceHashes: Uint8Array[] = [];
+  const yieldCounter = { n: 0 };
   let pending = new Uint8Array(0);
   let hashedBytes = 0;
 
@@ -151,8 +263,7 @@ export async function createLocalTorrent(
       fileOffset += take;
 
       if (pending.length === 0 && sliceBytes.length === pieceLength) {
-        const digest = await crypto.subtle.digest("SHA-1", sliceBytes);
-        pieceHashes.push(new Uint8Array(digest));
+        pieceHashes.push(await sha1Digest(sliceBytes, yieldCounter));
         hashedBytes += sliceBytes.length;
         opts.onProgress?.(
           totalSize > 0 ? hashedBytes / totalSize : 1,
@@ -166,8 +277,7 @@ export async function createLocalTorrent(
         pending = combined;
 
         if (pending.length === pieceLength) {
-          const digest = await crypto.subtle.digest("SHA-1", pending);
-          pieceHashes.push(new Uint8Array(digest));
+          pieceHashes.push(await sha1Digest(pending, yieldCounter));
           pending = new Uint8Array(0);
           hashedBytes += pieceLength;
           opts.onProgress?.(
@@ -181,8 +291,7 @@ export async function createLocalTorrent(
   }
 
   if (pending.length > 0) {
-    const digest = await crypto.subtle.digest("SHA-1", pending);
-    pieceHashes.push(new Uint8Array(digest));
+    pieceHashes.push(await sha1Digest(pending, yieldCounter));
     hashedBytes += pending.length;
     opts.onProgress?.(1, hashedBytes, totalSize);
   }
@@ -248,8 +357,8 @@ export async function createLocalTorrent(
   }
 
   const infoEncoded = encodeBencode(info);
-  const hashBuf = await crypto.subtle.digest("SHA-1", infoEncoded);
-  const infoHash = bytesToHex(new Uint8Array(hashBuf));
+  const hashBytes = await sha1Digest(infoEncoded, yieldCounter);
+  const infoHash = bytesToHex(hashBytes);
 
   const torrentBytes = encodeBencode(meta);
   const blob = new Blob([torrentBytes], { type: "application/x-bittorrent" });

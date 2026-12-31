@@ -15,12 +15,12 @@ export interface LiquidGlassTrackItem {
   content: (state: { isActive: boolean; isPreview: boolean }) => ReactNode;
 }
 
-export interface LiquidGlassTrackProps
-  extends Omit<BoxProps, "onSelect"> {
+export interface LiquidGlassTrackProps extends Omit<BoxProps, "onSelect"> {
   items: LiquidGlassTrackItem[];
   selectedIndex: number;
   onSelect: (index: number) => void;
   ariaLabel: string;
+  variant?: "floating" | "embedded";
   role?: "tablist" | "navigation";
   itemRole?: "tab" | "button";
   paddingPx?: number;
@@ -28,15 +28,24 @@ export interface LiquidGlassTrackProps
   compact?: boolean;
 }
 
+const isMotionReduced = () => {
+  if (typeof window === "undefined") return false;
+  if (document.documentElement.dataset.reduceMotion === "true") return true;
+  return Boolean(
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+};
+
 /**
  * Reusable interactive Liquid Glass track with a 60fps pointer-draggable
- * refractive pill lens. Direct DOM transforms avoid per-frame React re-renders.
+ * refractive pill lens, tactile press swell, and jelly settle spring.
  */
 export const LiquidGlassTrack = ({
   items,
   selectedIndex,
   onSelect,
   ariaLabel,
+  variant = "floating",
   role = "tablist",
   itemRole = "tab",
   paddingPx = 4,
@@ -49,6 +58,8 @@ export const LiquidGlassTrack = ({
   const lensRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const rafRef = useRef<number | null>(null);
+  const prevIndexRef = useRef<number>(selectedIndex);
+  const popTimerRef = useRef<number | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   const dragState = useRef({
@@ -69,9 +80,17 @@ export const LiquidGlassTrack = ({
   const hasSelection = selectedIndex >= 0 && selectedIndex < items.length;
   const safeSelected = hasSelection ? selectedIndex : 0;
 
-  const prefersReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const triggerJellyPop = useCallback(() => {
+    const lens = lensRef.current;
+    if (!lens || isMotionReduced()) return;
+    lens.classList.remove("iqbit-lens-pop");
+    void lens.offsetWidth;
+    lens.classList.add("iqbit-lens-pop");
+    if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    popTimerRef.current = window.setTimeout(() => {
+      lens.classList.remove("iqbit-lens-pop");
+    }, 360);
+  }, []);
 
   const positionLensAtIndex = useCallback(
     (index: number, immediate = false) => {
@@ -103,8 +122,13 @@ export const LiquidGlassTrack = ({
   );
 
   useLayoutEffect(() => {
+    const changed = prevIndexRef.current !== selectedIndex;
+    prevIndexRef.current = selectedIndex;
     positionLensAtIndex(safeSelected, false);
-  }, [safeSelected, items.length, positionLensAtIndex]);
+    if (changed && hasSelection) {
+      triggerJellyPop();
+    }
+  }, [safeSelected, selectedIndex, hasSelection, items.length, positionLensAtIndex, triggerJellyPop]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -119,6 +143,7 @@ export const LiquidGlassTrack = ({
     return () => {
       ro.disconnect();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
     };
   }, [safeSelected, positionLensAtIndex]);
 
@@ -149,7 +174,6 @@ export const LiquidGlassTrack = ({
     const maxX = Math.max(minX, rect.width - paddingPx - st.lensW);
     const rawX = clientX - rect.left - st.grabOffset;
 
-    // Slight rubber-band damping past track edges
     let x = rawX;
     if (rawX < minX) {
       x = minX + (rawX - minX) * 0.16;
@@ -159,7 +183,7 @@ export const LiquidGlassTrack = ({
 
     const now = performance.now();
     const dt = Math.max(8, now - st.lastTime);
-    const instVel = (x - st.lastX) / dt; // px/ms
+    const instVel = (x - st.lastX) / dt;
     st.velocity = st.velocity * 0.65 + instVel * 0.35;
     st.lastX = x;
     st.lastTime = now;
@@ -167,8 +191,8 @@ export const LiquidGlassTrack = ({
 
     let scaleX = 1;
     let scaleY = 1;
-    if (!prefersReducedMotion()) {
-      const stretch = Math.min(0.12, Math.abs(st.velocity) * 0.08);
+    if (!isMotionReduced()) {
+      const stretch = Math.min(0.13, Math.abs(st.velocity) * 0.085);
       scaleX = 1 + stretch + 0.02;
       scaleY = 1 - stretch * 0.45 + 0.02;
     }
@@ -213,11 +237,18 @@ export const LiquidGlassTrack = ({
     st.velocity = 0;
     st.nearestIndex = safeSelected;
 
-    // If user grabs directly on lens, preserve exact grab offset; else center lens under finger
     if (pointerLocalX >= lensLeft && pointerLocalX <= lensLeft + lensWidth) {
       st.grabOffset = pointerLocalX - lensLeft;
     } else {
       st.grabOffset = lensWidth / 2;
+    }
+
+    const lens = lensRef.current;
+    if (lens && hasSelection) {
+      lens.setAttribute("data-pressed", "true");
+      if (!isMotionReduced()) {
+        lens.style.transform = `translate3d(${lensLeft}px, 0, 0) scale(1.03, 1.07)`;
+      }
     }
   };
 
@@ -229,6 +260,7 @@ export const LiquidGlassTrack = ({
       st.dragging = true;
       st.suppressClick = true;
       trackRef.current?.setPointerCapture(e.pointerId);
+      lensRef.current?.removeAttribute("data-pressed");
       lensRef.current?.setAttribute("data-dragging", "true");
       setPreviewIndex(st.nearestIndex);
     }
@@ -254,18 +286,24 @@ export const LiquidGlassTrack = ({
       rafRef.current = null;
     }
 
+    const lens = lensRef.current;
+    lens?.removeAttribute("data-pressed");
+
     if (wasDragging) {
       try {
         trackRef.current?.releasePointerCapture(e.pointerId);
       } catch {
         // Ignore if pointer capture already ended
       }
-      lensRef.current?.removeAttribute("data-dragging");
+      lens?.removeAttribute("data-dragging");
       setPreviewIndex(null);
       positionLensAtIndex(targetIndex, false);
-      if (targetIndex !== safeSelected) {
+      triggerJellyPop();
+      if (targetIndex !== selectedIndex) {
         onSelect(targetIndex);
       }
+    } else if (hasSelection) {
+      positionLensAtIndex(safeSelected, false);
     }
   };
 
@@ -287,13 +325,15 @@ export const LiquidGlassTrack = ({
 
   const activeVisualIndex =
     previewIndex !== null ? previewIndex : hasSelection ? safeSelected : -1;
+  const surfaceClass =
+    variant === "embedded" ? "liquid-glass-embedded" : "liquid-glass-surface";
 
   return (
     <Box
       ref={trackRef}
       role={role}
       aria-label={ariaLabel}
-      className={`liquid-glass-surface liquid-glass-track${
+      className={`${surfaceClass} liquid-glass-track${
         className ? ` ${className}` : ""
       }`}
       display="grid"
@@ -321,7 +361,7 @@ export const LiquidGlassTrack = ({
       />
       {items.map((item, idx) => {
         const isActive = idx === activeVisualIndex;
-        const isSelected = idx === safeSelected;
+        const isSelected = idx === selectedIndex;
         return (
           <button
             key={item.key}
@@ -333,7 +373,7 @@ export const LiquidGlassTrack = ({
             aria-selected={itemRole === "tab" ? isSelected : undefined}
             aria-current={itemRole === "button" && isSelected ? "page" : undefined}
             aria-label={item.ariaLabel || item.label}
-            tabIndex={itemRole === "tab" ? (isSelected ? 0 : -1) : 0}
+            tabIndex={itemRole === "tab" ? (isSelected || (!hasSelection && idx === 0) ? 0 : -1) : 0}
             onClick={(e) => {
               if (dragState.current.suppressClick) {
                 e.preventDefault();

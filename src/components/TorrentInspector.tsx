@@ -53,6 +53,7 @@ import stateDictionary, {
   isTorrentPausedState,
 } from "../utils/StateDictionary";
 import { formatBytes, formatETA, formatSpeed } from "../utils/createETAString";
+import { copyToClipboard } from "../utils/clipboard";
 
 export interface TorrentInspectorProps {
   torrent: TorrTorrentInfo;
@@ -101,10 +102,10 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
   const stateMeta = stateDictionary[torrent.state] || stateDictionary.unknown;
 
   const copyText = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       toast({ title: `${label} copied`, status: "success", duration: 1800 });
-    } catch {
+    } else {
       toast({ title: `Could not copy ${label}`, status: "error", duration: 2200 });
     }
   };
@@ -350,7 +351,7 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
       />
 
       {/* Tab Body */}
-      <Box flex={1} overflowY="auto" pr={1} minH={0}>
+      <Box key={tab} flex={1} overflowY="auto" pr={1} minH={0} className="iqbit-tab-enter">
         {tab === 0 && (
           <Flex flexDirection="column" gap={4}>
             {/* Progress & Ratio */}

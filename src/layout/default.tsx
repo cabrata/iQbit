@@ -360,7 +360,7 @@ const DefaultLayout = (props: PropsWithChildren<DefaultLayoutProps>) => {
           pt={6}
           pb={28}
         >
-          <Box maxW="1480px" mx="auto" w="100%" minW={0}>
+          <Box key={pathname} maxW="1480px" mx="auto" w="100%" minW={0} className="iqbit-page-enter">
             {props.children}
           </Box>
         </Box>
@@ -374,12 +374,14 @@ const DefaultLayout = (props: PropsWithChildren<DefaultLayoutProps>) => {
   return (
     <Box minH="100dvh" w="100%" overflowX="clip">
       <Box
+        key={pathname}
         as="main"
         px={4}
         pt="max(12px, env(safe-area-inset-top))"
         pb={isPWA ? "calc(112px + env(safe-area-inset-bottom))" : "104px"}
         w="100%"
         minW={0}
+        className="iqbit-page-enter"
       >
         {props.children}
       </Box>

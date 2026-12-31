@@ -5,7 +5,6 @@ import {
   FormControl,
   FormHelperText,
   FormLabel,
-  LightMode,
   Select,
   useDisclosure,
 } from "@chakra-ui/react";
@@ -109,15 +108,13 @@ const FontSizeSelection = (_props: FontSizeSelectionProps) => {
                 value={customValue}
                 onChange={(e) => setCustomValue(parseInt(e.target.value))}
               />
-              <LightMode>
-                <Button
-                  colorScheme={"blue"}
-                  px={8}
-                  onClick={() => onChange(customValue)}
-                >
-                  Apply
-                </Button>
-              </LightMode>
+              <Button
+                colorScheme={"blue"}
+                px={8}
+                onClick={() => onChange(customValue)}
+              >
+                Apply
+              </Button>
             </Flex>
           </FormControl>
         )}

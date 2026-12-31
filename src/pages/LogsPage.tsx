@@ -20,6 +20,7 @@ import { useQuery } from "react-query";
 import PageHeader from "../components/PageHeader";
 import SegmentedPicker from "../components/SegmentedPicker";
 import { TorrClient } from "../utils/TorrClient";
+import { copyToClipboard } from "../utils/clipboard";
 
 const LOG_TYPES: { [k: number]: { label: string; scheme: string } } = {
   1: { label: "Normal", scheme: "gray" },
@@ -28,7 +29,11 @@ const LOG_TYPES: { [k: number]: { label: string; scheme: string } } = {
   8: { label: "Critical", scheme: "red" },
 };
 
-const LogsPage: React.FC = () => {
+export interface LogsPageProps {
+  embedded?: boolean;
+}
+
+const LogsPage: React.FC<LogsPageProps> = ({ embedded = false }) => {
   const [tab, setTab] = useState(0); // 0 = Execution Log, 1 = Peer Log
   const [search, setSearch] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -104,40 +109,61 @@ const LogsPage: React.FC = () => {
             (e) =>
               `[${new Date(e.timestamp * 1000).toISOString()}] ${e.ip} ${e.blocked ? "BLOCKED" : "OK"} ${e.reason}`
           );
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
+    const ok = await copyToClipboard(lines.join("\n"));
+    if (ok) {
       toast({ title: `Copied ${lines.length} log entries`, status: "success", duration: 1800 });
-    } catch {
+    } else {
       toast({ title: "Copy failed", status: "error" });
     }
   };
 
   return (
     <Box>
-      <PageHeader
-        title="Execution Logs"
-        subtitle="Inspect daemon events and peer connection filters"
-        rightSlot={
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              leftIcon={<IoCopyOutline size={15} />}
-              onClick={copyVisible}
-            >
-              Copy
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              leftIcon={<IoRefresh size={15} />}
-              onClick={() => (tab === 0 ? refetchMain() : refetchPeer())}
-            >
-              Refresh
-            </Button>
-          </>
-        }
-      />
+      {!embedded ? (
+        <PageHeader
+          title="Execution Logs"
+          subtitle="Inspect daemon events and peer connection filters"
+          rightSlot={
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<IoCopyOutline size={15} />}
+                onClick={copyVisible}
+              >
+                Copy
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<IoRefresh size={15} />}
+                onClick={() => (tab === 0 ? refetchMain() : refetchPeer())}
+              >
+                Refresh
+              </Button>
+            </>
+          }
+        />
+      ) : (
+        <Flex justifyContent="flex-end" gap={2} mb={3}>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<IoCopyOutline size={15} />}
+            onClick={copyVisible}
+          >
+            Copy
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<IoRefresh size={15} />}
+            onClick={() => (tab === 0 ? refetchMain() : refetchPeer())}
+          >
+            Refresh
+          </Button>
+        </Flex>
+      )}
 
       <Box maxW="360px" mb={4}>
         <SegmentedPicker
@@ -212,6 +238,8 @@ const LogsPage: React.FC = () => {
       </Flex>
 
       <Box
+        key={tab}
+        className="iqbit-tab-enter"
         bg={surfaceBg}
         border="1px solid"
         borderColor={borderColor}

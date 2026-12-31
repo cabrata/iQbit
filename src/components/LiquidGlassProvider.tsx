@@ -13,13 +13,22 @@ interface LiquidGlassContextValue {
   setGlassMode: (mode: GlassMode) => void;
   showDesktopPill: boolean;
   setShowDesktopPill: (show: boolean) => void;
+  reduceMotion: boolean;
+  setReduceMotion: (reduce: boolean) => void;
 }
+
+const getInitialReduceMotion = () => {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+};
 
 const LiquidGlassContext = createContext<LiquidGlassContextValue>({
   glassMode: "liquid",
   setGlassMode: () => {},
   showDesktopPill: true,
   setShowDesktopPill: () => {},
+  reduceMotion: false,
+  setReduceMotion: () => {},
 });
 
 export const useLiquidGlass = () => useContext(LiquidGlassContext);
@@ -33,10 +42,20 @@ export const LiquidGlassProvider = ({ children }: PropsWithChildren<{}>) => {
     "iqbit-desktop-pill",
     true
   );
+  const [reduceMotion, setReduceMotion] = useLocalStorage<boolean>(
+    "iqbit-reduce-motion",
+    getInitialReduceMotion()
+  );
 
   useEffect(() => {
     document.documentElement.dataset.glassMode = glassMode;
   }, [glassMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.reduceMotion = reduceMotion
+      ? "true"
+      : "false";
+  }, [reduceMotion]);
 
   return (
     <LiquidGlassContext.Provider
@@ -45,6 +64,8 @@ export const LiquidGlassProvider = ({ children }: PropsWithChildren<{}>) => {
         setGlassMode,
         showDesktopPill,
         setShowDesktopPill,
+        reduceMotion,
+        setReduceMotion,
       }}
     >
       {children}

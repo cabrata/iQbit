@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Box,
-  Flex,
   FormControl,
   FormLabel,
   Switch,
@@ -18,9 +17,15 @@ const GLASS_MODES: GlassMode[] = ["liquid", "frosted", "solid"];
 
 const AppearancePage: React.FC = () => {
   const { colorMode, setColorMode } = useColorMode();
-  const { glassMode, setGlassMode, showDesktopPill, setShowDesktopPill } =
-    useLiquidGlass();
-  const mutedColor = useColorModeValue("#5B616E", "#A1A7B3");
+  const {
+    glassMode,
+    setGlassMode,
+    showDesktopPill,
+    setShowDesktopPill,
+    reduceMotion,
+    setReduceMotion,
+  } = useLiquidGlass();
+  const mutedColor = useColorModeValue("#4B5563", "#A1A7B3");
 
   return (
     <>
@@ -50,17 +55,33 @@ const AppearancePage: React.FC = () => {
         <Text fontSize="xs" color={mutedColor}>
           Liquid uses lightweight convex edge refraction on Chromium browsers for the floating dock, bottom tab bar, and segmented controls. Frosted uses GPU blur only. Solid disables transparency for maximum legibility and battery savings.
         </Text>
-        <Flex alignItems="center" justifyContent="space-between" pt={2}>
-          <FormControl display="flex" alignItems="center" justifyContent="space-between">
-            <FormLabel fontSize="sm" mb={0}>
-              Show draggable transfer dock on desktop and tablet
+        <FormControl display="flex" alignItems="center" justifyContent="space-between" pt={1}>
+          <FormLabel fontSize="sm" mb={0}>
+            Show draggable transfer dock on desktop and tablet
+          </FormLabel>
+          <Switch
+            isChecked={showDesktopPill}
+            onChange={(e) => setShowDesktopPill(e.target.checked)}
+          />
+        </FormControl>
+      </SettingsBox>
+
+      <SettingsBox title="Motion">
+        <FormControl display="flex" alignItems="center" justifyContent="space-between">
+          <Box pr={4}>
+            <FormLabel fontSize="sm" mb={0.5}>
+              Reduce Animations
             </FormLabel>
-            <Switch
-              isChecked={showDesktopPill}
-              onChange={(e) => setShowDesktopPill(e.target.checked)}
-            />
-          </FormControl>
-        </Flex>
+            <Text fontSize="xs" color={mutedColor}>
+              Disables Liquid Glass spring stretch, jelly settle, hover sheen, and page/tab transitions. Your operating system reduced-motion setting is also respected automatically.
+            </Text>
+          </Box>
+          <Switch
+            aria-label="Reduce Animations"
+            isChecked={reduceMotion}
+            onChange={(e) => setReduceMotion(e.target.checked)}
+          />
+        </FormControl>
       </SettingsBox>
 
       <SettingsBox title="Text Scale">

@@ -254,7 +254,11 @@ export function MobileSettingsAddButton(props: {
   );
 }
 
-const SearchPluginsPage = () => {
+export interface SearchPluginsPageProps {
+  embedded?: boolean;
+}
+
+const SearchPluginsPage = ({ embedded = false }: SearchPluginsPageProps) => {
   const { data, isLoading, isError, refetch } = useQuery(
     SearchPluginsPageQuery,
     TorrClient.getInstalledPlugins
@@ -301,12 +305,20 @@ const SearchPluginsPage = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Search Plugins"
-        subtitle="Manage qBittorrent Python search engines"
-        buttonLabel="Add Plugin"
-        onAddButtonClick={addPluginDisclosure.onToggle}
-      />
+      {!embedded ? (
+        <PageHeader
+          title="Search Plugins"
+          subtitle="Manage qBittorrent Python search engines"
+          buttonLabel="Add Plugin"
+          onAddButtonClick={addPluginDisclosure.onToggle}
+        />
+      ) : (
+        <Flex justifyContent="flex-end" mb={3}>
+          <Button size="sm" colorScheme="blue" onClick={addPluginDisclosure.onToggle}>
+            Add Plugin
+          </Button>
+        </Flex>
+      )}
 
       {isLoading && (
         <Flex py={10} justifyContent="center" gap={2}>

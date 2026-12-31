@@ -2,20 +2,18 @@ import React, { PropsWithChildren } from "react";
 import {
   Box,
   Button,
+  ButtonGroup,
   Flex,
   Heading,
-  LightMode,
-  useColorModeValue,
   Menu,
   MenuButton,
-  MenuList,
   MenuItem,
-  ButtonGroup,
+  MenuList,
+  useColorModeValue,
 } from "@chakra-ui/react";
-import { useIsLargeScreen } from "../utils/screenSize";
 import { useMutation } from "react-query";
 import { TorrClient } from "../utils/TorrClient";
-import { IoCheckmark, IoChevronDown, IoTv, IoFilm } from "react-icons/io5";
+import { IoCheckmark, IoChevronDown, IoFilmOutline, IoTvOutline } from "react-icons/io5";
 import { useLocalStorage } from "usehooks-ts";
 import { pushToServarr } from "../utils/ServarrClient";
 
@@ -44,123 +42,152 @@ const TorrentDownloadBox = ({
   category,
   existingTorrentHashes = [],
 }: PropsWithChildren<TorrentDownloadBoxProps>) => {
-  const isLarge = useIsLargeScreen();
-
   const [sonarrUrl] = useLocalStorage("iqbit-sonarr-url", "");
   const [radarrUrl] = useLocalStorage("iqbit-radarr-url", "");
 
   const { mutate, isLoading, isSuccess } = useMutation(
-    "addBox",
-    (magnetURLParam: string) => TorrClient.addTorrent("urls", magnetURLParam, category)
+    ["addBox", magnetURL || title || ""],
+    (magnetURLParam: string) =>
+      TorrClient.addTorrent("urls", magnetURLParam, category)
   );
 
-  const { mutate: mutateSonarr, isLoading: isSonarrLoading, isSuccess: isSonarrSuccess } = useMutation(
-    "addBoxSonarr",
-    (magnetURLParam: string) => pushToServarr("Sonarr", title || "Unknown", magnetURLParam)
+  const {
+    mutate: mutateSonarr,
+    isLoading: isSonarrLoading,
+    isSuccess: isSonarrSuccess,
+  } = useMutation(["addBoxSonarr", title || ""], (magnetURLParam: string) =>
+    pushToServarr("Sonarr", title || "Unknown", magnetURLParam)
   );
 
-  const { mutate: mutateRadarr, isLoading: isRadarrLoading, isSuccess: isRadarrSuccess } = useMutation(
-    "addBoxRadarr",
-    (magnetURLParam: string) => pushToServarr("Radarr", title || "Unknown", magnetURLParam)
+  const {
+    mutate: mutateRadarr,
+    isLoading: isRadarrLoading,
+    isSuccess: isRadarrSuccess,
+  } = useMutation(["addBoxRadarr", title || ""], (magnetURLParam: string) =>
+    pushToServarr("Radarr", title || "Unknown", magnetURLParam)
   );
 
   const {
     mutate: callbackMutation,
     isLoading: callbackLoading,
     isSuccess: callbackSuccess,
-  } = useMutation("addBoxWithCallback", (target: "qbit" | "sonarr" | "radarr") => Promise.all([onSelect!(), target] as const), {
-    onSuccess: ([magnetUrlResult, target]) => {
-      if (target === "sonarr") mutateSonarr(magnetUrlResult);
-      else if (target === "radarr") mutateRadarr(magnetUrlResult);
-      else mutate(magnetUrlResult);
-    },
-  });
+  } = useMutation(
+    ["addBoxWithCallback", title || ""],
+    (target: "qbit" | "sonarr" | "radarr") =>
+      Promise.all([onSelect!(), target] as const),
+    {
+      onSuccess: ([magnetUrlResult, target]) => {
+        if (target === "sonarr") mutateSonarr(magnetUrlResult);
+        else if (target === "radarr") mutateRadarr(magnetUrlResult);
+        else mutate(magnetUrlResult);
+      },
+    }
+  );
 
-  const anyLoading = isLoading || callbackLoading || isSonarrLoading || isRadarrLoading;
-  const anySuccess = isSuccess || callbackSuccess || isSonarrSuccess || isRadarrSuccess;
-  const isAdded = existingTorrentHashes.includes(getMagnetHash(magnetURL) || "");
+  const anyLoading =
+    isLoading || callbackLoading || isSonarrLoading || isRadarrLoading;
+  const anySuccess =
+    isSuccess || callbackSuccess || isSonarrSuccess || isRadarrSuccess;
+  const isAdded = existingTorrentHashes.includes(
+    getMagnetHash(magnetURL) || ""
+  );
 
-  const bgColor = useColorModeValue("grayAlpha.200", "grayAlpha.400");
+  const bgColor = useColorModeValue("#FFFFFF", "#1C1C1E");
+  const borderColor = useColorModeValue(
+    "rgba(60, 60, 67, 0.14)",
+    "rgba(255, 255, 255, 0.12)"
+  );
+  const menuBg = useColorModeValue("#FFFFFF", "#2C2C2E");
+  const menuText = useColorModeValue("#111827", "#F2F2F7");
 
   return (
     <Flex
-      p={3}
+      p={3.5}
       bgColor={bgColor}
-      width={"100%"}
-      justifyContent={"space-between"}
-      rounded={6}
-      alignItems={"center"}
+      border="1px solid"
+      borderColor={borderColor}
+      w="100%"
+      justifyContent="space-between"
+      rounded="14px"
+      alignItems="center"
       gap={3}
       wrap={{ base: "wrap", lg: "nowrap" }}
+      className="iqbit-card"
     >
-      <Box flexGrow={2}>
+      <Box flexGrow={1} minW={0}>
         {title && (
-          <Heading wordBreak={"break-all"} size={"md"} mb={2}>
+          <Heading wordBreak="break-word" size="sm" mb={2}>
             {title}
           </Heading>
         )}
         {children}
       </Box>
-      <LightMode>
-        <Flex width="100%">
-          <ButtonGroup isAttached width={!isLarge ? "100%" : undefined} flexGrow={1}>
-            <Button
-              minW={32}
-              disabled={isAdded || anySuccess || anyLoading}
-              isLoading={isLoading || callbackLoading}
-              colorScheme={isAdded ? "gray" : "blue"}
-              variant={isAdded ? "outline" : "solid"}
-              width={"100%"}
-              onClick={() => {
-                if (magnetURL) mutate(magnetURL);
-                else if (onSelect) callbackMutation("qbit");
-              }}
-              leftIcon={isAdded || anySuccess ? <IoCheckmark /> : undefined}
-            >
-              {isAdded ? "Added" : anySuccess ? "Sent" : "Download"}
-            </Button>
+      <Flex width={{ base: "100%", lg: "auto" }} flexShrink={0}>
+        <ButtonGroup isAttached width={{ base: "100%", lg: "auto" }}>
+          <Button
+            minW={28}
+            isDisabled={isAdded || anySuccess || anyLoading}
+            isLoading={isLoading || callbackLoading}
+            colorScheme={isAdded ? "gray" : "blue"}
+            variant={isAdded ? "outline" : "solid"}
+            width={{ base: "100%", lg: "auto" }}
+            onClick={() => {
+              if (magnetURL) mutate(magnetURL);
+              else if (onSelect) callbackMutation("qbit");
+            }}
+            leftIcon={isAdded || anySuccess ? <IoCheckmark /> : undefined}
+          >
+            {isAdded ? "Added" : anySuccess ? "Sent" : "Download"}
+          </Button>
 
-            {(sonarrUrl || radarrUrl) && (
-              <Menu>
-                <MenuButton
-                  as={Button}
-                  colorScheme="blue"
-                  disabled={isAdded || anySuccess || anyLoading}
-                  px={2}
-                  borderLeft="1px solid"
-                  borderColor="blue.600"
-                >
-                  <IoChevronDown />
-                </MenuButton>
-                <MenuList color="black">
-                  {sonarrUrl && (
-                    <MenuItem
-                      icon={<IoTv />}
-                      onClick={() => {
-                        if (magnetURL) mutateSonarr(magnetURL);
-                        else if (onSelect) callbackMutation("sonarr");
-                      }}
-                    >
-                      Send to Sonarr
-                    </MenuItem>
-                  )}
-                  {radarrUrl && (
-                    <MenuItem
-                      icon={<IoFilm />}
-                      onClick={() => {
-                        if (magnetURL) mutateRadarr(magnetURL);
-                        else if (onSelect) callbackMutation("radarr");
-                      }}
-                    >
-                      Send to Radarr
-                    </MenuItem>
-                  )}
-                </MenuList>
-              </Menu>
-            )}
-          </ButtonGroup>
-        </Flex>
-      </LightMode>
+          {(sonarrUrl || radarrUrl) && (
+            <Menu>
+              <MenuButton
+                as={Button}
+                aria-label="Send to other app"
+                colorScheme="blue"
+                isDisabled={isAdded || anySuccess || anyLoading}
+                px={2}
+                borderLeft="1px solid"
+                borderColor="rgba(255,255,255,0.28)"
+              >
+                <IoChevronDown />
+              </MenuButton>
+              <MenuList
+                bg={menuBg}
+                color={menuText}
+                borderColor={borderColor}
+                borderRadius="12px"
+              >
+                {sonarrUrl && (
+                  <MenuItem
+                    bg="transparent"
+                    icon={<IoTvOutline />}
+                    onClick={() => {
+                      if (magnetURL) mutateSonarr(magnetURL);
+                      else if (onSelect) callbackMutation("sonarr");
+                    }}
+                  >
+                    Send to Sonarr
+                  </MenuItem>
+                )}
+                {radarrUrl && (
+                  <MenuItem
+                    bg="transparent"
+                    icon={<IoFilmOutline />}
+                    onClick={() => {
+                      if (magnetURL) mutateRadarr(magnetURL);
+                      else if (onSelect) callbackMutation("radarr");
+                    }}
+                  >
+                    Send to Radarr
+                  </MenuItem>
+                )}
+              </MenuList>
+            </Menu>
+          )}
+        </ButtonGroup>
+      </Flex>
     </Flex>
   );
 };

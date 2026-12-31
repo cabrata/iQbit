@@ -16,11 +16,12 @@ const SegmentedPicker = ({
   ariaLabel = "View options",
 }: SegmentedPickerProps) => {
   const activeColor = useColorModeValue("#111827", "#FFFFFF");
-  const inactiveColor = useColorModeValue("#4B5563", "#D1D5DB");
+  const inactiveColor = useColorModeValue("#374151", "#D1D5DB");
 
   return (
     <LiquidGlassTrack
       ariaLabel={ariaLabel}
+      variant="embedded"
       selectedIndex={selected}
       onSelect={onSelect}
       compact

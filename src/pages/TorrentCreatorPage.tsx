@@ -44,6 +44,7 @@ import {
   LocalTorrentResult,
 } from "../utils/localTorrentCreator";
 import { formatBytes } from "../utils/createETAString";
+import { copyToClipboard } from "../utils/clipboard";
 
 const PIECE_SIZES = [
   { label: "Auto", value: 0 },
@@ -60,7 +61,11 @@ const PIECE_SIZES = [
   { label: "16 MiB", value: 16 * 1024 * 1024 },
 ];
 
-const TorrentCreatorPage: React.FC = () => {
+export interface TorrentCreatorPageProps {
+  embedded?: boolean;
+}
+
+const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = false }) => {
   const [mode, setMode] = useState(0); // 0 = Server Path (qBit v5), 1 = Local Files (Browser)
   const toast = useToast();
 
@@ -271,20 +276,22 @@ const TorrentCreatorPage: React.FC = () => {
   };
 
   const copyText = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyToClipboard(text);
+    if (ok) {
       toast({ title: `${label} copied`, status: "success", duration: 1800 });
-    } catch {
+    } else {
       toast({ title: `Failed to copy ${label}`, status: "error" });
     }
   };
 
   return (
     <Box>
-      <PageHeader
-        title="Torrent Creator"
-        subtitle="Create .torrent files on your qBittorrent host or directly in your browser"
-      />
+      {!embedded && (
+        <PageHeader
+          title="Torrent Creator"
+          subtitle="Create .torrent files on your qBittorrent host or directly in your browser"
+        />
+      )}
 
       <Box maxW="460px" mb={6}>
         <SegmentedPicker
@@ -296,7 +303,7 @@ const TorrentCreatorPage: React.FC = () => {
       </Box>
 
       {mode === 0 && (
-        <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={5} alignItems="start">
+        <SimpleGrid key="creator-server" columns={{ base: 1, xl: 2 }} spacing={5} alignItems="start" className="iqbit-tab-enter">
           <Box
             bg={surfaceBg}
             border="1px solid"
@@ -563,7 +570,7 @@ const TorrentCreatorPage: React.FC = () => {
       )}
 
       {mode === 1 && (
-        <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={5} alignItems="start">
+        <SimpleGrid key="creator-local" columns={{ base: 1, xl: 2 }} spacing={5} alignItems="start" className="iqbit-tab-enter">
           <Box
             bg={surfaceBg}
             border="1px solid"
@@ -575,7 +582,7 @@ const TorrentCreatorPage: React.FC = () => {
               Build .torrent in Browser (v1)
             </Heading>
             <Text fontSize="xs" color={mutedColor} mb={4}>
-              Works with any qBittorrent version. Files are hashed locally via WebCrypto SHA-1 and never uploaded until you choose to send the .torrent file.
+              Works with any qBittorrent version (HTTPS and plain HTTP). Files are hashed locally in your browser and never uploaded until you choose to send the .torrent file.
             </Text>
 
             <VStack spacing={4} align="stretch">

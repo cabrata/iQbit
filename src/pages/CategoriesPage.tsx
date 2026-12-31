@@ -30,7 +30,11 @@ import { TorrClient } from "../utils/TorrClient";
 import { TorrCategory } from "../types";
 import { useTransferState } from "../components/TransferStateProvider";
 
-const CategoriesPage = () => {
+export interface CategoriesPageProps {
+  embedded?: boolean;
+}
+
+const CategoriesPage = ({ embedded = false }: CategoriesPageProps) => {
   const [tab, setTab] = useState(0); // 0 = Categories, 1 = Tags
   const navigate = useNavigate();
   const toast = useToast();
@@ -174,19 +178,36 @@ const CategoriesPage = () => {
 
   return (
     <Box>
-      <PageHeader
-        title="Categories & Tags"
-        subtitle="Organize torrents and map save locations"
-        buttonLabel={tab === 0 ? "Add Category" : undefined}
-        onAddButtonClick={
-          tab === 0
-            ? () => {
-                setSelectedCategory({ mode: "Add", cat: { name: "", savePath: "" } });
-                editDisclosure.onOpen();
-              }
-            : undefined
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Categories & Tags"
+          subtitle="Organize torrents and map save locations"
+          buttonLabel={tab === 0 ? "Add Category" : undefined}
+          onAddButtonClick={
+            tab === 0
+              ? () => {
+                  setSelectedCategory({ mode: "Add", cat: { name: "", savePath: "" } });
+                  editDisclosure.onOpen();
+                }
+              : undefined
+          }
+        />
+      )}
+      {embedded && tab === 0 && (
+        <Flex justifyContent="flex-end" mb={3}>
+          <Button
+            size="sm"
+            colorScheme="blue"
+            leftIcon={<IoAdd />}
+            onClick={() => {
+              setSelectedCategory({ mode: "Add", cat: { name: "", savePath: "" } });
+              editDisclosure.onOpen();
+            }}
+          >
+            Add Category
+          </Button>
+        </Flex>
+      )}
 
       <Box maxW="360px" mb={5}>
         <SegmentedPicker
@@ -198,7 +219,7 @@ const CategoriesPage = () => {
       </Box>
 
       {tab === 0 && (
-        <>
+        <Box key="cats-panel" className="iqbit-tab-enter">
           {catsLoading && (
             <Flex py={10} justifyContent="center" gap={2}>
               <Spinner size="sm" color="blue.500" />
@@ -284,11 +305,11 @@ const CategoriesPage = () => {
               </Box>
             ))}
           </SimpleGrid>
-        </>
+        </Box>
       )}
 
       {tab === 1 && (
-        <VStack spacing={4} align="stretch">
+        <VStack key="tags-panel" spacing={4} align="stretch" className="iqbit-tab-enter">
           <Box
             bg={surfaceBg}
             border="1px solid"
