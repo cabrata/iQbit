@@ -61,6 +61,29 @@ const PIECE_SIZES = [
   { label: "16 MiB", value: 16 * 1024 * 1024 },
 ];
 
+const PUBLIC_TRACKERS = [
+  "udp://tracker.opentrackr.org:1337/announce",
+  "udp://open.stealth.si:80/announce",
+  "udp://tracker.torrent.eu.org:451/announce",
+  "udp://exodus.desync.com:6969/announce",
+  "https://tracker.tamersunion.org:443/announce",
+];
+
+function appendPublicTrackers(current: string): string {
+  const existingLines = current
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const next = existingLines.slice();
+  for (let i = 0; i < PUBLIC_TRACKERS.length; i++) {
+    const tracker = PUBLIC_TRACKERS[i];
+    if (next.indexOf(tracker) === -1) {
+      next.push(tracker);
+    }
+  }
+  return next.join("\n");
+}
+
 export interface TorrentCreatorPageProps {
   embedded?: boolean;
 }
@@ -89,6 +112,10 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
   const [urlSeeds, setUrlSeeds] = useState("");
   const [comment, setComment] = useState("");
   const [sourceTag, setSourceTag] = useState("");
+
+  const { data: settings } = useQuery("creatorSettings", TorrClient.getSettings, {
+    staleTime: 30000,
+  });
 
   const {
     data: tasks,
@@ -154,7 +181,7 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err: any) {
       toast({
         title: "Could not download .torrent",
@@ -187,6 +214,8 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
   const [localProgress, setLocalProgress] = useState<number | null>(null);
   const [localResult, setLocalResult] = useState<LocalTorrentResult | null>(null);
   const [localError, setLocalError] = useState("");
+  const [seedSavePath, setSeedSavePath] = useState("");
+  const [seedSkipCheck, setSeedSkipCheck] = useState(false);
   const [isSendingToQbit, setIsSendingToQbit] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -247,7 +276,7 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const sendLocalToQbit = async () => {
@@ -257,12 +286,20 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
       const file = new File([localResult.blob], localResult.filename, {
         type: "application/x-bittorrent",
       });
-      await TorrClient.addTorrent("torrents", file);
+      await TorrClient.addTorrent({
+        files: [file],
+        savepath: seedSavePath.trim() || undefined,
+        autoTMM: seedSavePath.trim() ? false : undefined,
+        skip_checking: seedSkipCheck,
+        paused: false,
+        stopped: false,
+      });
       toast({
         title: "Sent to qBittorrent",
-        description: "Torrent added to your client queue.",
+        description:
+          "Torrent added. If the original files exist at the target host path, qBittorrent will verify them and start seeding.",
         status: "success",
-        duration: 2400,
+        duration: 3200,
       });
     } catch (err: any) {
       toast({
@@ -334,7 +371,11 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
               <FormControl isRequired>
                 <FormLabel fontSize="sm">Source File or Folder Path on Host</FormLabel>
                 <Input
-                  placeholder="/downloads/my-release"
+                  placeholder={
+                    settings?.save_path
+                      ? `${settings.save_path}/my-release`
+                      : "/downloads/my-release"
+                  }
                   value={sourcePath}
                   onChange={(e) => setSourcePath(e.target.value)}
                 />
@@ -380,13 +421,28 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
               </SimpleGrid>
 
               <FormControl>
-                <FormLabel fontSize="sm">Trackers (one URL per line)</FormLabel>
+                <Flex justifyContent="space-between" alignItems="center" mb={1.5} gap={2} flexWrap="wrap">
+                  <FormLabel fontSize="sm" mb={0}>Trackers (one URL per line)</FormLabel>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    colorScheme="blue"
+                    onClick={() => setTrackers((curr) => appendPublicTrackers(curr))}
+                  >
+                    Insert Public Trackers
+                  </Button>
+                </Flex>
                 <Textarea
                   rows={3}
                   placeholder="https://tracker.example.com/announce"
                   value={trackers}
                   onChange={(e) => setTrackers(e.target.value)}
                 />
+                {isPrivate && !trackers.trim() && (
+                  <FormHelperText fontSize="xs" color="orange.500">
+                    Private torrents disable DHT/PEX. Add at least one tracker URL so peers can find the seeder.
+                  </FormHelperText>
+                )}
               </FormControl>
 
               <FormControl>
@@ -655,6 +711,11 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
                     value={localName}
                     onChange={(e) => setLocalName(e.target.value)}
                   />
+                  {localFiles.length === 1 && (
+                    <FormHelperText fontSize="xs">
+                      Leave blank to keep the original filename so BitTorrent clients can match and seed it.
+                    </FormHelperText>
+                  )}
                 </FormControl>
                 <FormControl>
                   <FormLabel fontSize="sm">Piece Size</FormLabel>
@@ -672,13 +733,28 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
               </SimpleGrid>
 
               <FormControl>
-                <FormLabel fontSize="sm">Trackers (one URL per line)</FormLabel>
+                <Flex justifyContent="space-between" alignItems="center" mb={1.5} gap={2} flexWrap="wrap">
+                  <FormLabel fontSize="sm" mb={0}>Trackers (one URL per line)</FormLabel>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    colorScheme="blue"
+                    onClick={() => setLocalTrackers((curr) => appendPublicTrackers(curr))}
+                  >
+                    Insert Public Trackers
+                  </Button>
+                </Flex>
                 <Textarea
                   rows={3}
                   placeholder="https://tracker.example.com/announce"
                   value={localTrackers}
                   onChange={(e) => setLocalTrackers(e.target.value)}
                 />
+                {localPrivate && !localTrackers.trim() && (
+                  <FormHelperText fontSize="xs" color="orange.500">
+                    Private torrents disable DHT/PEX. Add at least one tracker URL so peers can find the seeder.
+                  </FormHelperText>
+                )}
               </FormControl>
 
               <FormControl>
@@ -790,6 +866,62 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
                   <Text fontFamily="monospace">{localResult.infoHash}</Text>
                 </Box>
 
+                <Alert status="info" borderRadius="12px" alignItems="flex-start">
+                  <AlertIcon mt={0.5} />
+                  <Box fontSize="xs">
+                    <AlertTitle fontSize="sm" mb={1}>
+                      Seeder Required to Download
+                    </AlertTitle>
+                    <AlertDescription display="flex" flexDirection="column" gap={1.5}>
+                      <Text>
+                        .torrent files and Magnet links only contain metadata and hashes, not the actual file data.
+                      </Text>
+                      <Text>
+                        At least one client must hold the original file at 100% Seeding before other devices can download it (Magnet links stall on "Downloading metadata" when there are 0 seeders).
+                      </Text>
+                      <Text>
+                        If the file is already on your qBittorrent host: use Server Path (v5+) with Start Seeding enabled, or enter its parent folder below and click Add &amp; Seed in qBittorrent.
+                      </Text>
+                      <Text>
+                        If the file is only on this device: click Download .torrent, open it in a BitTorrent client on this device pointing to the original file folder so it seeds at 100%, and include trackers.
+                      </Text>
+                    </AlertDescription>
+                  </Box>
+                </Alert>
+
+                <Box bg={mutedBg} borderRadius="12px" p={3.5}>
+                  <Text fontSize="xs" fontWeight={600} mb={2.5}>
+                    Seed on qBittorrent Host
+                  </Text>
+                  <VStack spacing={3} align="stretch">
+                    <FormControl>
+                      <FormLabel fontSize="xs" mb={1}>
+                        Parent Folder Path on Host
+                      </FormLabel>
+                      <Input
+                        size="sm"
+                        bg={surfaceBg}
+                        placeholder={settings?.save_path || "/downloads"}
+                        value={seedSavePath}
+                        onChange={(e) => setSeedSavePath(e.target.value)}
+                      />
+                      <FormHelperText fontSize="xs">
+                        Folder on the qBittorrent host that already contains the original file or folder.
+                      </FormHelperText>
+                    </FormControl>
+                    <FormControl display="flex" alignItems="center" justifyContent="space-between">
+                      <FormLabel fontSize="xs" mb={0}>
+                        Skip Hash Check
+                      </FormLabel>
+                      <Switch
+                        size="sm"
+                        isChecked={seedSkipCheck}
+                        onChange={(e) => setSeedSkipCheck(e.target.checked)}
+                      />
+                    </FormControl>
+                  </VStack>
+                </Box>
+
                 <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={2}>
                   <Button
                     colorScheme="blue"
@@ -804,7 +936,7 @@ const TorrentCreatorPage: React.FC<TorrentCreatorPageProps> = ({ embedded = fals
                     isLoading={isSendingToQbit}
                     onClick={sendLocalToQbit}
                   >
-                    Add to qBittorrent
+                    Add &amp; Seed in qBittorrent
                   </Button>
                   <Button
                     leftIcon={<IoMagnetOutline />}

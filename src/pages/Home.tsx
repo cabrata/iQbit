@@ -22,6 +22,9 @@ import {
   Select,
   SimpleGrid,
   Switch,
+  Tag,
+  TagCloseButton,
+  TagLabel,
   Text,
   Textarea,
   Tooltip,
@@ -33,10 +36,14 @@ import {
 import {
   IoAdd,
   IoArrowDown,
+  IoArrowDownCircleOutline,
   IoArrowUp,
+  IoArrowUpCircleOutline,
   IoCheckmarkDone,
   IoClose,
   IoDocumentAttachOutline,
+  IoFlashOutline,
+  IoFolderOpenOutline,
   IoGridOutline,
   IoListOutline,
   IoPause,
@@ -47,6 +54,7 @@ import {
   IoSpeedometer,
   IoSpeedometerOutline,
   IoSwapVertical,
+  IoSyncOutline,
   IoTrashOutline,
 } from "react-icons/io5";
 import { useMutation, useQuery } from "react-query";
@@ -60,10 +68,59 @@ import IosBottomSheet from "../components/ios/IosBottomSheet";
 import { useTransferState } from "../components/TransferStateProvider";
 import { TorrClient } from "../utils/TorrClient";
 import { TorrSettingContentLayout, TorrTorrentInfo } from "../types";
-import stateDictionary from "../utils/StateDictionary";
+import stateDictionary, { isTorrentPausedState } from "../utils/StateDictionary";
 import { formatBytes, formatSpeed } from "../utils/createETAString";
 import { copyToClipboard } from "../utils/clipboard";
 import { useResponsiveLayout } from "../utils/screenSize";
+
+const STATUS_GROUPS: Array<{
+  key: string;
+  label: string;
+  match: (t: TorrTorrentInfo) => boolean;
+}> = [
+  { key: "Show All", label: "All", match: () => true },
+  {
+    key: "__downloading",
+    label: "Downloading",
+    match: (t) =>
+      ["downloading", "forcedDL", "metaDL", "allocating", "checkingDL", "queuedDL"].indexOf(
+        t.state
+      ) !== -1,
+  },
+  {
+    key: "__seeding",
+    label: "Seeding",
+    match: (t) =>
+      ["uploading", "forcedUP", "stalledUP", "queuedUP", "checkingUP"].indexOf(
+        t.state
+      ) !== -1,
+  },
+  {
+    key: "__completed",
+    label: "Completed",
+    match: (t) => (t.progress || 0) >= 1,
+  },
+  {
+    key: "__paused",
+    label: "Paused",
+    match: (t) => isTorrentPausedState(t.state),
+  },
+  {
+    key: "__active",
+    label: "Active",
+    match: (t) => (t.dlspeed || 0) > 0 || (t.upspeed || 0) > 0,
+  },
+  {
+    key: "__stalled",
+    label: "Stalled",
+    match: (t) => t.state === "stalledDL" || t.state === "stalledUP",
+  },
+  {
+    key: "__error",
+    label: "Error",
+    match: (t) => t.state === "error" || t.state === "missingFiles",
+  },
+];
 
 type SortKey =
   | "added_on"
@@ -156,12 +213,28 @@ const Home = () => {
   const renameDisclosure = useDisclosure();
   const [renameValue, setRenameValue] = useState("");
   const moveDisclosure = useDisclosure();
+  const [moveTargetHashes, setMoveTargetHashes] = useState<string[]>([]);
   const [moveValue, setMoveValue] = useState("");
+  const limitsDisclosure = useDisclosure();
+  const [limitsTarget, setLimitsTarget] = useState<{
+    hashes: string[];
+    title: string;
+  } | null>(null);
+  const [limitDlKiB, setLimitDlKiB] = useState("0");
+  const [limitUlKiB, setLimitUlKiB] = useState("0");
+  const [limitRatio, setLimitRatio] = useState("-2");
+  const [limitSeedMin, setLimitSeedMin] = useState("-2");
+  const [isSavingLimits, setIsSavingLimits] = useState(false);
+  const globalLimitsDisclosure = useDisclosure();
+  const [globalDlKiB, setGlobalDlKiB] = useState("0");
+  const [globalUlKiB, setGlobalUlKiB] = useState("0");
+  const [isSavingGlobalLimits, setIsSavingGlobalLimits] = useState(false);
   const categoryDisclosure = useDisclosure();
   const [categoryValue, setCategoryValue] = useState("");
   const tagsDisclosure = useDisclosure();
   const [tagInput, setTagInput] = useState("");
   const deleteDisclosure = useDisclosure();
+  const [isDeleting, setIsDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{
     hashes: string[];
     title: string;
@@ -287,20 +360,39 @@ const Home = () => {
     [categories]
   );
 
+  const statusCounts = useMemo(() => {
+    const list = Object.keys(torrents).map((hash) => torrents[hash]);
+    const counts: { [key: string]: number } = {};
+    for (let i = 0; i < STATUS_GROUPS.length; i++) {
+      const g = STATUS_GROUPS[i];
+      let c = 0;
+      for (let j = 0; j < list.length; j++) {
+        if (g.match(list[j])) c += 1;
+      }
+      counts[g.key] = c;
+    }
+    return counts;
+  }, [torrents]);
+
   const filteredTorrents = useMemo(() => {
     const q = filterSearch.trim().toLowerCase();
     const entries = Object.keys(torrents).map((hash) => ({
       hash,
       info: { ...torrents[hash], hash },
     }));
+    const statusGroup = STATUS_GROUPS.find((g) => g.key === filterStatus);
 
     return entries
       .filter(({ info }) => {
         if (filterCategory !== "Show All" && info.category !== filterCategory) {
           return false;
         }
-        if (filterStatus !== "Show All" && info.state !== filterStatus) {
-          return false;
+        if (filterStatus !== "Show All") {
+          if (statusGroup) {
+            if (!statusGroup.match(info)) return false;
+          } else if (info.state !== filterStatus) {
+            return false;
+          }
         }
         if (filterTag !== "Show All") {
           const itemTags = (info.tags || "")
@@ -368,11 +460,48 @@ const Home = () => {
   const handleMove = useCallback(
     (torrent: TorrTorrentInfo) => {
       setActiveTorrent(torrent);
+      setMoveTargetHashes([torrent.hash]);
       setMoveValue(torrent.save_path || "");
       moveDisclosure.onOpen();
     },
     [moveDisclosure]
   );
+
+  const handleSetLimits = useCallback(
+    (torrent: TorrTorrentInfo) => {
+      setLimitsTarget({ hashes: [torrent.hash], title: torrent.name });
+      setLimitDlKiB(
+        torrent.dl_limit > 0 ? String(Math.round(torrent.dl_limit / 1024)) : "0"
+      );
+      setLimitUlKiB(
+        torrent.up_limit > 0 ? String(Math.round(torrent.up_limit / 1024)) : "0"
+      );
+      setLimitRatio(
+        torrent.ratio_limit !== undefined ? String(torrent.ratio_limit) : "-2"
+      );
+      setLimitSeedMin(
+        torrent.seeding_time_limit !== undefined
+          ? String(torrent.seeding_time_limit)
+          : "-2"
+      );
+      limitsDisclosure.onOpen();
+    },
+    [limitsDisclosure]
+  );
+
+  const openGlobalLimitsModal = useCallback(() => {
+    setGlobalDlKiB(
+      serverState.dl_rate_limit && serverState.dl_rate_limit > 0
+        ? String(Math.round(serverState.dl_rate_limit / 1024))
+        : "0"
+    );
+    setGlobalUlKiB(
+      serverState.up_rate_limit && serverState.up_rate_limit > 0
+        ? String(Math.round(serverState.up_rate_limit / 1024))
+        : "0"
+    );
+    globalLimitsDisclosure.onOpen();
+  }, [serverState.dl_rate_limit, serverState.up_rate_limit, globalLimitsDisclosure]);
 
   const handleChangeCategory = useCallback(
     (torrent: TorrTorrentInfo) => {
@@ -418,6 +547,49 @@ const Home = () => {
     [toast]
   );
 
+  const handleCopyHash = useCallback(
+    async (torrent: TorrTorrentInfo) => {
+      const ok = await copyToClipboard(torrent.hash);
+      if (ok) {
+        toast({ title: "Infohash copied", status: "success", duration: 1800 });
+      } else {
+        toast({ title: "Unable to copy infohash", status: "error", duration: 2200 });
+      }
+    },
+    [toast]
+  );
+
+  const handleCopyName = useCallback(
+    async (torrent: TorrTorrentInfo) => {
+      const ok = await copyToClipboard(torrent.name);
+      if (ok) {
+        toast({ title: "Torrent name copied", status: "success", duration: 1800 });
+      } else {
+        toast({ title: "Unable to copy torrent name", status: "error", duration: 2200 });
+      }
+    },
+    [toast]
+  );
+
+  const handleRunAction = useCallback(
+    (label: string, promise: Promise<any>) => {
+      promise
+        .then(() => {
+          toast({ title: label, status: "success", duration: 1800 });
+          setTimeout(refetchSync, 200);
+        })
+        .catch((err: any) => {
+          toast({
+            title: "Action failed",
+            description: err?.message || "Server rejected the request.",
+            status: "error",
+            duration: 2600,
+          });
+        });
+    },
+    [toast, refetchSync]
+  );
+
   const handleExport = useCallback(
     async (torrent: TorrTorrentInfo) => {
       try {
@@ -429,7 +601,7 @@ const Home = () => {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         toast({ title: "Exported .torrent file", status: "success", duration: 1800 });
       } catch (err: any) {
         toast({
@@ -444,7 +616,8 @@ const Home = () => {
   );
 
   const confirmDelete = () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
     const joined = deleteTarget.hashes.join("|");
     TorrClient.remove(joined, deleteTarget.deleteFiles)
       .then(() => {
@@ -473,7 +646,10 @@ const Home = () => {
           status: "error",
           duration: 2600,
         })
-      );
+      )
+      .finally(() => {
+        setIsDeleting(false);
+      });
   };
 
   const bulkAction = (label: string, fn: (hashes: string) => Promise<any>) => {
@@ -492,6 +668,19 @@ const Home = () => {
   const altSpeedOn = Boolean(serverState.use_alt_speed_limits);
   const shownSlice = filteredTorrents.slice(0, visibleCount);
   const showDockedInspector = isDesktop && Boolean(inspectedTorrent);
+  const connLabel =
+    serverState.connection_status === "connected"
+      ? "Connected"
+      : serverState.connection_status === "firewalled"
+      ? "Firewalled"
+      : serverState.connection_status === "disconnected"
+      ? "Disconnected"
+      : "";
+  const liveModalTorrent = activeTorrent ? torrents[activeTorrent.hash] || activeTorrent : null;
+  const liveModalTags = (liveModalTorrent?.tags || "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
   return (
     <Box
@@ -537,9 +726,15 @@ const Home = () => {
       <PageHeader
         title="Downloads"
         subtitle={
-          totalCount > 0
-            ? `${totalCount} ${totalCount === 1 ? "torrent" : "torrents"} in queue`
-            : "Manage active and completed transfers"
+          [
+            totalCount > 0
+              ? `${totalCount} ${totalCount === 1 ? "torrent" : "torrents"} in queue`
+              : "Manage active and completed transfers",
+            connLabel,
+            serverState.dht_nodes !== undefined ? `DHT: ${serverState.dht_nodes}` : "",
+          ]
+            .filter(Boolean)
+            .join(" | ")
         }
         buttonLabel="Add Torrent"
         onAddButtonClick={() => {
@@ -583,12 +778,21 @@ const Home = () => {
         mb={5}
         className="tabular-nums"
       >
-        <Box
+        <Flex
+          as="button"
+          type="button"
+          onClick={openGlobalLimitsModal}
+          aria-label="Configure global download speed limit"
           bg={surfaceBg}
           border="1px solid"
           borderColor={borderColor}
           borderRadius="14px"
           p={3.5}
+          flexDirection="column"
+          alignItems="flex-start"
+          textAlign="left"
+          _hover={{ borderColor: "blue.500" }}
+          transition="border-color 150ms ease"
         >
           <Flex alignItems="center" gap={1.5} color={mutedColor} fontSize="xs" fontWeight={600} mb={1}>
             <IoArrowDown size={14} color="#007AFF" aria-hidden="true" />
@@ -597,13 +801,27 @@ const Home = () => {
           <Text fontSize="lg" fontWeight={700}>
             {formatSpeed(serverState.dl_info_speed)}
           </Text>
-        </Box>
-        <Box
+          <Text fontSize="11px" color={mutedColor} mt={0.5}>
+            {serverState.dl_rate_limit && serverState.dl_rate_limit > 0
+              ? `Limit: ${formatSpeed(serverState.dl_rate_limit)}`
+              : "Click to set limit"}
+          </Text>
+        </Flex>
+        <Flex
+          as="button"
+          type="button"
+          onClick={openGlobalLimitsModal}
+          aria-label="Configure global upload speed limit"
           bg={surfaceBg}
           border="1px solid"
           borderColor={borderColor}
           borderRadius="14px"
           p={3.5}
+          flexDirection="column"
+          alignItems="flex-start"
+          textAlign="left"
+          _hover={{ borderColor: "blue.500" }}
+          transition="border-color 150ms ease"
         >
           <Flex alignItems="center" gap={1.5} color={mutedColor} fontSize="xs" fontWeight={600} mb={1}>
             <IoArrowUp size={14} color="#1F8A42" aria-hidden="true" />
@@ -612,7 +830,12 @@ const Home = () => {
           <Text fontSize="lg" fontWeight={700}>
             {formatSpeed(serverState.up_info_speed)}
           </Text>
-        </Box>
+          <Text fontSize="11px" color={mutedColor} mt={0.5}>
+            {serverState.up_rate_limit && serverState.up_rate_limit > 0
+              ? `Limit: ${formatSpeed(serverState.up_rate_limit)}`
+              : "Click to set limit"}
+          </Text>
+        </Flex>
         <Box
           bg={surfaceBg}
           border="1px solid"
@@ -666,6 +889,37 @@ const Home = () => {
         alignItems="start"
       >
         <Box minW={0}>
+          {/* Quick Status Filter Pills */}
+          <Flex
+            gap={2}
+            mb={3}
+            overflowX="auto"
+            pb={0.5}
+            className="no-scrollbar"
+            role="group"
+            aria-label="Quick status filters"
+          >
+            {STATUS_GROUPS.map((group) => {
+              const active = filterStatus === group.key;
+              return (
+                <Button
+                  key={group.key}
+                  size="xs"
+                  flexShrink={0}
+                  borderRadius="full"
+                  px={3}
+                  variant={active ? "solid" : "outline"}
+                  colorScheme={active ? "blue" : "gray"}
+                  aria-pressed={active}
+                  onClick={() => setFilterStatus(group.key)}
+                  className="tabular-nums"
+                >
+                  {group.label} ({statusCounts[group.key] || 0})
+                </Button>
+              );
+            })}
+          </Flex>
+
           {/* Search / Filter / Sort / View Controls */}
           <Box
             bg={surfaceBg}
@@ -708,7 +962,11 @@ const Home = () => {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 borderRadius="10px"
               >
-                <option value="Show All">All States</option>
+                {STATUS_GROUPS.map((group) => (
+                  <option key={group.key} value={group.key}>
+                    {group.key === "Show All" ? "All States" : `${group.label} (Group)`}
+                  </option>
+                ))}
                 {Object.keys(stateDictionary).map((key) => (
                   <option key={key} value={key}>
                     {stateDictionary[key as keyof typeof stateDictionary].short}
@@ -874,11 +1132,75 @@ const Home = () => {
                 </Button>
                 <Button
                   size="sm"
+                  leftIcon={<IoFlashOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() =>
+                    bulkAction("Force started", (h) => TorrClient.setForceStart(h, true))
+                  }
+                >
+                  Force Start
+                </Button>
+                <Button
+                  size="sm"
                   leftIcon={<IoRefresh size={14} />}
                   isDisabled={selectedHashes.length === 0}
                   onClick={() => bulkAction("Rechecked", TorrClient.recheck)}
                 >
                   Recheck
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<IoSyncOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() => bulkAction("Reannounced", TorrClient.reannounce)}
+                >
+                  Reannounce
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<IoArrowUpCircleOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() => bulkAction("Moved to top", TorrClient.topPrio)}
+                >
+                  Top Prio
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<IoArrowDownCircleOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() => bulkAction("Moved to bottom", TorrClient.bottomPrio)}
+                >
+                  Bottom Prio
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<IoFolderOpenOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() => {
+                    setMoveTargetHashes(selectedHashes.slice());
+                    setMoveValue("");
+                    moveDisclosure.onOpen();
+                  }}
+                >
+                  Move
+                </Button>
+                <Button
+                  size="sm"
+                  leftIcon={<IoSpeedometerOutline size={14} />}
+                  isDisabled={selectedHashes.length === 0}
+                  onClick={() => {
+                    setLimitsTarget({
+                      hashes: selectedHashes.slice(),
+                      title: `${selectedHashes.length} selected torrents`,
+                    });
+                    setLimitDlKiB("0");
+                    setLimitUlKiB("0");
+                    setLimitRatio("-2");
+                    setLimitSeedMin("-2");
+                    limitsDisclosure.onOpen();
+                  }}
+                >
+                  Limits
                 </Button>
                 <Button
                   size="sm"
@@ -1027,8 +1349,12 @@ const Home = () => {
                     onChangeCategory={handleChangeCategory}
                     onManageTags={handleManageTags}
                     onMoveLocation={handleMove}
+                    onSetLimits={handleSetLimits}
                     onCopyMagnet={handleCopyMagnet}
+                    onCopyHash={handleCopyHash}
+                    onCopyName={handleCopyName}
                     onExport={handleExport}
+                    onRunAction={handleRunAction}
                     onSync={refetchSync}
                   />
                 ))}
@@ -1056,8 +1382,12 @@ const Home = () => {
                     onChangeCategory={handleChangeCategory}
                     onManageTags={handleManageTags}
                     onMoveLocation={handleMove}
+                    onSetLimits={handleSetLimits}
                     onCopyMagnet={handleCopyMagnet}
+                    onCopyHash={handleCopyHash}
+                    onCopyName={handleCopyName}
                     onExport={handleExport}
+                    onRunAction={handleRunAction}
                     onSync={refetchSync}
                   />
                 ))}
@@ -1104,6 +1434,8 @@ const Home = () => {
               allTags={tags}
               onClose={() => setInspectorHash(null)}
               onSync={refetchSync}
+              onRename={handleRename}
+              onDelete={handleDeletePrompt}
             />
           </Box>
         )}
@@ -1122,6 +1454,8 @@ const Home = () => {
             allTags={tags}
             onClose={inspectorSheet.onClose}
             onSync={refetchSync}
+            onRename={handleRename}
+            onDelete={handleDeletePrompt}
           />
         </IosBottomSheet>
       )}
@@ -1339,8 +1673,15 @@ const Home = () => {
         </VStack>
       </IosBottomSheet>
 
-      {/* Move Location Modal */}
-      <IosBottomSheet title="Move Location" disclosure={moveDisclosure}>
+      {/* Move Location Modal (single & bulk) */}
+      <IosBottomSheet
+        title={
+          moveTargetHashes.length > 1
+            ? `Move ${moveTargetHashes.length} Torrents`
+            : "Move Location"
+        }
+        disclosure={moveDisclosure}
+      >
         <VStack spacing={4} align="stretch">
           <FormControl>
             <FormLabel fontSize="sm">Destination Path on Host</FormLabel>
@@ -1352,19 +1693,189 @@ const Home = () => {
           </FormControl>
           <Button
             colorScheme="blue"
-            isDisabled={!activeTorrent || !moveValue.trim()}
+            isDisabled={moveTargetHashes.length === 0 || !moveValue.trim()}
             onClick={() => {
-              if (!activeTorrent) return;
-              TorrClient.setLocation(activeTorrent.hash, moveValue.trim())
+              if (moveTargetHashes.length === 0) return;
+              TorrClient.setLocation(moveTargetHashes.join("|"), moveValue.trim())
                 .then(() => {
-                  toast({ title: "Location updated", status: "success", duration: 1800 });
+                  toast({
+                    title:
+                      moveTargetHashes.length > 1
+                        ? `Moved ${moveTargetHashes.length} torrents`
+                        : "Location updated",
+                    status: "success",
+                    duration: 1800,
+                  });
                   moveDisclosure.onClose();
                   setTimeout(refetchSync, 150);
                 })
                 .catch((err: any) => toast({ title: "Move failed", description: err?.message, status: "error" }));
             }}
           >
-            Move Torrent
+            {moveTargetHashes.length > 1
+              ? `Move ${moveTargetHashes.length} Torrents`
+              : "Move Torrent"}
+          </Button>
+        </VStack>
+      </IosBottomSheet>
+
+      {/* Set Speed & Share Limits Modal (single & bulk) */}
+      <IosBottomSheet
+        title="Speed & Share Limits"
+        disclosure={limitsDisclosure}
+      >
+        <VStack spacing={4} align="stretch">
+          {limitsTarget && (
+            <Text fontSize="xs" color={mutedColor} noOfLines={2}>
+              {limitsTarget.title}
+            </Text>
+          )}
+          <SimpleGrid columns={2} spacing={3}>
+            <FormControl>
+              <FormLabel fontSize="xs">DL Limit (KiB/s, 0 = none)</FormLabel>
+              <Input
+                type="number"
+                min={0}
+                value={limitDlKiB}
+                onChange={(e) => setLimitDlKiB(e.target.value)}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="xs">UL Limit (KiB/s, 0 = none)</FormLabel>
+              <Input
+                type="number"
+                min={0}
+                value={limitUlKiB}
+                onChange={(e) => setLimitUlKiB(e.target.value)}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="xs">Ratio (-2 global, -1 none)</FormLabel>
+              <Input
+                type="number"
+                step="0.1"
+                value={limitRatio}
+                onChange={(e) => setLimitRatio(e.target.value)}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="xs">Seed Min (-2 global, -1 none)</FormLabel>
+              <Input
+                type="number"
+                value={limitSeedMin}
+                onChange={(e) => setLimitSeedMin(e.target.value)}
+              />
+            </FormControl>
+          </SimpleGrid>
+          <Button
+            colorScheme="blue"
+            isLoading={isSavingLimits}
+            isDisabled={!limitsTarget || limitsTarget.hashes.length === 0}
+            onClick={() => {
+              if (!limitsTarget || limitsTarget.hashes.length === 0) return;
+              const joined = limitsTarget.hashes.join("|");
+              setIsSavingLimits(true);
+              Promise.all([
+                TorrClient.setDownloadLimit(
+                  joined,
+                  Math.max(0, Number(limitDlKiB) || 0) * 1024
+                ),
+                TorrClient.setUploadLimit(
+                  joined,
+                  Math.max(0, Number(limitUlKiB) || 0) * 1024
+                ),
+                TorrClient.setShareLimits(
+                  joined,
+                  Number(limitRatio),
+                  Number(limitSeedMin)
+                ),
+              ])
+                .then(() => {
+                  toast({
+                    title: "Limits updated",
+                    status: "success",
+                    duration: 1800,
+                  });
+                  limitsDisclosure.onClose();
+                  setTimeout(refetchSync, 200);
+                })
+                .catch((err: any) =>
+                  toast({
+                    title: "Failed to save limits",
+                    description: err?.message,
+                    status: "error",
+                  })
+                )
+                .finally(() => setIsSavingLimits(false));
+            }}
+          >
+            Save Limits
+          </Button>
+        </VStack>
+      </IosBottomSheet>
+
+      {/* Global Speed Limits Modal */}
+      <IosBottomSheet
+        title="Global Speed Limits"
+        disclosure={globalLimitsDisclosure}
+      >
+        <VStack spacing={4} align="stretch">
+          <Text fontSize="xs" color={mutedColor}>
+            Apply standard global transfer caps across all torrents (0 = unlimited).
+          </Text>
+          <SimpleGrid columns={2} spacing={3}>
+            <FormControl>
+              <FormLabel fontSize="xs">Download Cap (KiB/s)</FormLabel>
+              <Input
+                type="number"
+                min={0}
+                value={globalDlKiB}
+                onChange={(e) => setGlobalDlKiB(e.target.value)}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="xs">Upload Cap (KiB/s)</FormLabel>
+              <Input
+                type="number"
+                min={0}
+                value={globalUlKiB}
+                onChange={(e) => setGlobalUlKiB(e.target.value)}
+              />
+            </FormControl>
+          </SimpleGrid>
+          <Button
+            colorScheme="blue"
+            isLoading={isSavingGlobalLimits}
+            onClick={() => {
+              setIsSavingGlobalLimits(true);
+              Promise.all([
+                TorrClient.setGlobalDownloadLimit(
+                  Math.max(0, Number(globalDlKiB) || 0) * 1024
+                ),
+                TorrClient.setGlobalUploadLimit(
+                  Math.max(0, Number(globalUlKiB) || 0) * 1024
+                ),
+              ])
+                .then(() => {
+                  toast({
+                    title: "Global speed limits updated",
+                    status: "success",
+                    duration: 1800,
+                  });
+                  globalLimitsDisclosure.onClose();
+                  setTimeout(refetchSync, 200);
+                })
+                .catch((err: any) =>
+                  toast({
+                    title: "Update failed",
+                    description: err?.message,
+                    status: "error",
+                  })
+                )
+                .finally(() => setIsSavingGlobalLimits(false));
+            }}
+          >
+            Save Global Limits
           </Button>
         </VStack>
       </IosBottomSheet>
@@ -1405,8 +1916,74 @@ const Home = () => {
       {/* Manage Tags Modal */}
       <IosBottomSheet title="Manage Tags" disclosure={tagsDisclosure}>
         <VStack spacing={4} align="stretch">
+          <Box>
+            <Text fontSize="xs" fontWeight={600} color={mutedColor} mb={2}>
+              Assigned Tags
+            </Text>
+            {liveModalTags.length === 0 ? (
+              <Text fontSize="xs" color={mutedColor}>
+                No tags assigned to this torrent.
+              </Text>
+            ) : (
+              <Flex gap={1.5} flexWrap="wrap">
+                {liveModalTags.map((tag) => (
+                  <Tag key={tag} size="sm" colorScheme="blue" borderRadius="full">
+                    <TagLabel>{tag}</TagLabel>
+                    <TagCloseButton
+                      aria-label={`Remove tag ${tag}`}
+                      onClick={() => {
+                        if (!liveModalTorrent) return;
+                        TorrClient.removeTags(liveModalTorrent.hash, tag)
+                          .then(() => {
+                            toast({ title: `Removed tag ${tag}`, status: "success", duration: 1600 });
+                            setTimeout(refetchSync, 150);
+                          })
+                          .catch((err: any) =>
+                            toast({ title: "Tag update failed", description: err?.message, status: "error" })
+                          );
+                      }}
+                    />
+                  </Tag>
+                ))}
+              </Flex>
+            )}
+          </Box>
+
+          {tags.filter((t) => liveModalTags.indexOf(t) === -1).length > 0 && (
+            <Box>
+              <Text fontSize="xs" fontWeight={600} color={mutedColor} mb={2}>
+                Quick Add Existing Tag
+              </Text>
+              <Flex gap={1.5} flexWrap="wrap">
+                {tags
+                  .filter((t) => liveModalTags.indexOf(t) === -1)
+                  .map((tag) => (
+                    <Button
+                      key={tag}
+                      size="xs"
+                      variant="outline"
+                      borderRadius="full"
+                      onClick={() => {
+                        if (!liveModalTorrent) return;
+                        TorrClient.addTags(liveModalTorrent.hash, tag)
+                          .then(() => {
+                            toast({ title: `Added tag ${tag}`, status: "success", duration: 1600 });
+                            setTimeout(refetchSync, 150);
+                          })
+                          .catch((err: any) =>
+                            toast({ title: "Tag update failed", description: err?.message, status: "error" })
+                          );
+                      }}
+                    >
+                      + {tag}
+                    </Button>
+                  ))}
+              </Flex>
+            </Box>
+          )}
+
           <FormControl>
-            <FormLabel fontSize="sm">Add Tag (comma-separated)</FormLabel>
+            <FormLabel fontSize="sm">Add Custom Tag (comma-separated)</FormLabel>
             <Flex gap={2}>
               <Input
                 list="iqbit-row-tags"
@@ -1421,14 +1998,13 @@ const Home = () => {
               </datalist>
               <Button
                 colorScheme="blue"
-                isDisabled={!activeTorrent || !tagInput.trim()}
+                isDisabled={!liveModalTorrent || !tagInput.trim()}
                 onClick={() => {
-                  if (!activeTorrent) return;
-                  TorrClient.addTags(activeTorrent.hash, tagInput.trim())
+                  if (!liveModalTorrent) return;
+                  TorrClient.addTags(liveModalTorrent.hash, tagInput.trim())
                     .then(() => {
                       toast({ title: "Tags added", status: "success", duration: 1800 });
                       setTagInput("");
-                      tagsDisclosure.onClose();
                       setTimeout(refetchSync, 150);
                     })
                     .catch((err: any) => toast({ title: "Tag update failed", description: err?.message, status: "error" }));
@@ -1438,9 +2014,6 @@ const Home = () => {
               </Button>
             </Flex>
           </FormControl>
-          <Text fontSize="xs" color={mutedColor}>
-            Current tags: {activeTorrent?.tags || "None"}
-          </Text>
         </VStack>
       </IosBottomSheet>
 
@@ -1511,7 +2084,7 @@ const Home = () => {
             <Button variant="ghost" onClick={deleteDisclosure.onClose}>
               Cancel
             </Button>
-            <Button colorScheme="red" onClick={confirmDelete}>
+            <Button colorScheme="red" isLoading={isDeleting} onClick={confirmDelete}>
               {deleteTarget?.deleteFiles ? "Delete Files" : "Remove"}
             </Button>
           </Flex>

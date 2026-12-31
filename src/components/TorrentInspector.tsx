@@ -27,11 +27,18 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import {
+  IoArrowDownCircleOutline,
+  IoArrowDownOutline,
+  IoArrowUpCircleOutline,
+  IoArrowUpOutline,
+  IoBanOutline,
+  IoCheckmarkOutline,
   IoClose,
   IoCopyOutline,
   IoDownloadOutline,
   IoMagnetOutline,
   IoPause,
+  IoPencilOutline,
   IoPlay,
   IoRefresh,
   IoSync,
@@ -61,6 +68,8 @@ export interface TorrentInspectorProps {
   allTags: string[];
   onClose: () => void;
   onSync: () => void;
+  onRename: (torrent: TorrTorrentInfo) => void;
+  onDelete: (torrent: TorrTorrentInfo, deleteFiles: boolean) => void;
 }
 
 const TRACKER_STATUS: { [code: number]: { label: string; scheme: string } } = {
@@ -84,6 +93,8 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
   allTags,
   onClose,
   onSync,
+  onRename,
+  onDelete,
 }) => {
   const [tab, setTab] = useState(0);
   const toast = useToast();
@@ -110,15 +121,23 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
     }
   };
 
-  // Overview properties query
+  // Overview properties & pieces map queries
   const { data: propsData } = useQuery(
     ["torrentProps", torrent.hash],
     () => TorrClient.getTorrentProperties(torrent.hash),
     { enabled: tab === 0, refetchInterval: 4000 }
   );
 
+  const { data: pieceStates } = useQuery(
+    ["torrentPieceStates", torrent.hash],
+    () => TorrClient.getTorrentPieceStates(torrent.hash),
+    { enabled: tab === 0, refetchInterval: 5000 }
+  );
+
   // Files tab query
   const [fileSearch, setFileSearch] = useState("");
+  const [renamingFilePath, setRenamingFilePath] = useState<string | null>(null);
+  const [renameFileVal, setRenameFileVal] = useState("");
   const {
     data: files,
     isLoading: filesLoading,
@@ -130,8 +149,10 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
     { enabled: tab === 1, refetchInterval: 4000 }
   );
 
-  // Trackers tab query
+  // Trackers & Web Seeds queries
   const [newTrackers, setNewTrackers] = useState("");
+  const [editingTrackerUrl, setEditingTrackerUrl] = useState<string | null>(null);
+  const [editTrackerVal, setEditTrackerVal] = useState("");
   const {
     data: trackers,
     isLoading: trackersLoading,
@@ -141,6 +162,12 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
     ["torrentTrackers", torrent.hash],
     () => TorrClient.getTorrentTrackers(torrent.hash),
     { enabled: tab === 2, refetchInterval: 5000 }
+  );
+
+  const { data: webSeeds } = useQuery(
+    ["torrentWebSeeds", torrent.hash],
+    () => TorrClient.getTorrentWebSeeds(torrent.hash),
+    { enabled: tab === 2, refetchInterval: 8000 }
   );
 
   // Peers tab query
@@ -215,7 +242,7 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, {
     onSuccess: () => { toast({ title: "Torrent file exported", status: "success", duration: 1800 }); },
     onError: notifyErr,
@@ -266,6 +293,70 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
       onError: notifyErr,
     }
   );
+
+  const renameFileMut = useMutation(
+    ({ oldPath, newPath }: { oldPath: string; newPath: string }) =>
+      TorrClient.renameFile(torrent.hash, oldPath, newPath),
+    {
+      onSuccess: () => {
+        setRenamingFilePath(null);
+        setRenameFileVal("");
+        queryClient.invalidateQueries(["torrentFiles", torrent.hash]);
+        notifyOk("File renamed");
+      },
+      onError: notifyErr,
+    }
+  );
+
+  const editTrackerMut = useMutation(
+    ({ origUrl, newUrl }: { origUrl: string; newUrl: string }) =>
+      TorrClient.editTracker(torrent.hash, origUrl, newUrl),
+    {
+      onSuccess: () => {
+        setEditingTrackerUrl(null);
+        setEditTrackerVal("");
+        refetchTrackers();
+        notifyOk("Tracker updated");
+      },
+      onError: notifyErr,
+    }
+  );
+
+  const banPeerMut = useMutation(
+    (peerAddr: string) => TorrClient.banPeers(peerAddr),
+    {
+      onSuccess: () => {
+        refetchPeers();
+        notifyOk("Peer banned");
+      },
+      onError: notifyErr,
+    }
+  );
+
+  const pieceBuckets = useMemo(() => {
+    const pieces = pieceStates || [];
+    if (pieces.length === 0) return [];
+    const bucketCount = Math.min(120, pieces.length);
+    const out: string[] = [];
+    for (let b = 0; b < bucketCount; b++) {
+      const start = Math.floor((b * pieces.length) / bucketCount);
+      const end = Math.max(start + 1, Math.floor(((b + 1) * pieces.length) / bucketCount));
+      let hasDownloading = false;
+      let haveCount = 0;
+      for (let i = start; i < end; i++) {
+        if (pieces[i] === 1) hasDownloading = true;
+        if (pieces[i] === 2) haveCount += 1;
+      }
+      if (hasDownloading) {
+        out.push("#F59E0B");
+      } else if (haveCount > 0 && haveCount >= (end - start) / 2) {
+        out.push(isDone ? "#1F8A42" : "#007AFF");
+      } else {
+        out.push("transparent");
+      }
+    }
+    return out;
+  }, [pieceStates, isDone]);
 
   const filteredFiles = useMemo(() => {
     const list: TorrTorrentFile[] = files || [];
@@ -330,6 +421,16 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
               onClick={() => pauseResumeMut.mutate()}
             />
           </Tooltip>
+          <Tooltip label="Delete torrent" hasArrow>
+            <IconButton
+              aria-label="Delete torrent"
+              icon={<IoTrashOutline size={17} />}
+              size="sm"
+              variant="ghost"
+              colorScheme="red"
+              onClick={() => onDelete(torrent, false)}
+            />
+          </Tooltip>
           <Tooltip label="Close inspector" hasArrow>
             <IconButton
               aria-label="Close inspector"
@@ -371,6 +472,52 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
                 borderRadius="full"
                 mb={3}
               />
+              {pieceBuckets.length > 0 && (
+                <Box mb={3}>
+                  <Flex justifyContent="space-between" alignItems="center" mb={1}>
+                    <Text fontSize="xs" color={mutedColor} fontWeight={500}>
+                      Pieces Map
+                    </Text>
+                    <Flex gap={2.5} fontSize="10px" color={mutedColor}>
+                      <Flex alignItems="center" gap={1}>
+                        <Box w="7px" h="7px" borderRadius="2px" bg={isDone ? "#1F8A42" : "#007AFF"} />
+                        <span>Have</span>
+                      </Flex>
+                      <Flex alignItems="center" gap={1}>
+                        <Box w="7px" h="7px" borderRadius="2px" bg="#F59E0B" />
+                        <span>Downloading</span>
+                      </Flex>
+                      <Flex alignItems="center" gap={1}>
+                        <Box w="7px" h="7px" borderRadius="2px" border="1px solid" borderColor={borderColor} />
+                        <span>Missing</span>
+                      </Flex>
+                    </Flex>
+                  </Flex>
+                  <Box
+                    bg={itemBg}
+                    border="1px solid"
+                    borderColor={borderColor}
+                    borderRadius="6px"
+                    overflow="hidden"
+                    h="14px"
+                  >
+                    <svg
+                      width="100%"
+                      height="14"
+                      viewBox={`0 0 ${pieceBuckets.length} 14`}
+                      preserveAspectRatio="none"
+                      role="img"
+                      aria-label="Piece availability map"
+                    >
+                      {pieceBuckets.map((color, idx) =>
+                        color === "transparent" ? null : (
+                          <rect key={idx} x={idx} y={0} width={1.04} height={14} fill={color} />
+                        )
+                      )}
+                    </svg>
+                  </Box>
+                </Box>
+              )}
               <SimpleGrid columns={2} spacing={3} className="tabular-nums">
                 <Box>
                   <Text fontSize="xs" color={mutedColor}>Downloaded</Text>
@@ -467,12 +614,98 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
               </Button>
               <Button
                 size="sm"
+                leftIcon={<IoPencilOutline />}
+                onClick={() => onRename(torrent)}
+              >
+                Rename
+              </Button>
+              <Button
+                size="sm"
                 leftIcon={<IoDownloadOutline />}
                 isLoading={exportMut.isLoading}
                 onClick={() => exportMut.mutate()}
               >
                 Export .torrent
               </Button>
+              <Button
+                size="sm"
+                colorScheme="red"
+                variant="outline"
+                leftIcon={<IoTrashOutline />}
+                onClick={() => onDelete(torrent, false)}
+              >
+                Delete
+              </Button>
+            </Flex>
+
+            {/* Queue Priority Quick Controls */}
+            <Flex
+              bg={cardBg}
+              borderRadius="14px"
+              px={4}
+              py={2.5}
+              alignItems="center"
+              justifyContent="space-between"
+              gap={2}
+              flexWrap="wrap"
+            >
+              <Text fontSize="xs" fontWeight={600} color={mutedColor}>
+                Queue Priority
+              </Text>
+              <Flex gap={1}>
+                <Tooltip label="Move to top" hasArrow>
+                  <IconButton
+                    aria-label="Move to top of queue"
+                    icon={<IoArrowUpCircleOutline size={17} />}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      TorrClient.topPrio(torrent.hash)
+                        .then(() => notifyOk("Moved to top of queue"))
+                        .catch(notifyErr)
+                    }
+                  />
+                </Tooltip>
+                <Tooltip label="Move up" hasArrow>
+                  <IconButton
+                    aria-label="Move up in queue"
+                    icon={<IoArrowUpOutline size={16} />}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      TorrClient.increasePrio(torrent.hash)
+                        .then(() => notifyOk("Queue priority increased"))
+                        .catch(notifyErr)
+                    }
+                  />
+                </Tooltip>
+                <Tooltip label="Move down" hasArrow>
+                  <IconButton
+                    aria-label="Move down in queue"
+                    icon={<IoArrowDownOutline size={16} />}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      TorrClient.decreasePrio(torrent.hash)
+                        .then(() => notifyOk("Queue priority decreased"))
+                        .catch(notifyErr)
+                    }
+                  />
+                </Tooltip>
+                <Tooltip label="Move to bottom" hasArrow>
+                  <IconButton
+                    aria-label="Move to bottom of queue"
+                    icon={<IoArrowDownCircleOutline size={17} />}
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      TorrClient.bottomPrio(torrent.hash)
+                        .then(() => notifyOk("Moved to bottom of queue"))
+                        .catch(notifyErr)
+                    }
+                  />
+                </Tooltip>
+              </Flex>
             </Flex>
 
             {/* Details */}
@@ -485,7 +718,14 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
                 )}
                 <Text><Text as="span" color={mutedColor}>Save Path: </Text>{torrent.save_path || propsData?.save_path || "Unknown"}</Text>
                 <Text><Text as="span" color={mutedColor}>Content Path: </Text>{torrent.content_path || "Unknown"}</Text>
+                <Text><Text as="span" color={mutedColor}>Piece Size: </Text>{propsData?.piece_size ? formatBytes(propsData.piece_size) : "Unknown"}</Text>
+                <Text><Text as="span" color={mutedColor}>Wasted: </Text>{propsData?.total_wasted !== undefined ? formatBytes(propsData.total_wasted) : "0 B"}</Text>
+                <Text><Text as="span" color={mutedColor}>Availability: </Text>{torrent.availability !== undefined ? torrent.availability.toFixed(2) : "N/A"}</Text>
+                <Text><Text as="span" color={mutedColor}>Connections: </Text>{propsData?.nb_connections !== undefined ? `${propsData.nb_connections} / ${propsData.nb_connections_limit}` : "N/A"}</Text>
                 <Text><Text as="span" color={mutedColor}>Added: </Text>{torrent.added_on ? new Date(torrent.added_on * 1000).toLocaleString() : "Unknown"}</Text>
+                {propsData?.created_by && (
+                  <Text><Text as="span" color={mutedColor}>Created By: </Text>{propsData.created_by}</Text>
+                )}
                 {propsData?.comment && (
                   <Text><Text as="span" color={mutedColor}>Comment: </Text>{propsData.comment}</Text>
                 )}
@@ -801,50 +1041,103 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
                       : "File metadata is not available yet."}
                   </Text>
                 ) : (
-                  filteredFiles.map((file) => (
-                    <Box
-                      key={file.index}
-                      bg={cardBg}
-                      borderRadius="12px"
-                      p={3}
-                    >
-                      <Flex justifyContent="space-between" gap={2} alignItems="flex-start" mb={1.5}>
-                        <Text fontSize="xs" fontWeight={500} wordBreak="break-word" flex={1}>
-                          {file.name}
-                        </Text>
-                        <Select
+                  filteredFiles.map((file) => {
+                    const isRenaming = renamingFilePath === file.name;
+                    return (
+                      <Box
+                        key={file.index}
+                        bg={cardBg}
+                        borderRadius="12px"
+                        p={3}
+                      >
+                        {isRenaming ? (
+                          <Flex gap={1.5} mb={2} alignItems="center">
+                            <Input
+                              size="xs"
+                              bg={itemBg}
+                              value={renameFileVal}
+                              aria-label="New file path"
+                              onChange={(e) => setRenameFileVal(e.target.value)}
+                            />
+                            <IconButton
+                              aria-label="Save file rename"
+                              icon={<IoCheckmarkOutline size={14} />}
+                              size="xs"
+                              colorScheme="blue"
+                              isLoading={renameFileMut.isLoading}
+                              isDisabled={!renameFileVal.trim() || renameFileVal.trim() === file.name}
+                              onClick={() =>
+                                renameFileMut.mutate({
+                                  oldPath: file.name,
+                                  newPath: renameFileVal.trim(),
+                                })
+                              }
+                            />
+                            <IconButton
+                              aria-label="Cancel file rename"
+                              icon={<IoClose size={14} />}
+                              size="xs"
+                              variant="ghost"
+                              onClick={() => {
+                                setRenamingFilePath(null);
+                                setRenameFileVal("");
+                              }}
+                            />
+                          </Flex>
+                        ) : (
+                          <Flex justifyContent="space-between" gap={2} alignItems="flex-start" mb={1.5}>
+                            <Text fontSize="xs" fontWeight={500} wordBreak="break-word" flex={1}>
+                              {file.name}
+                            </Text>
+                            <Flex gap={1} alignItems="center" flexShrink={0}>
+                              <Tooltip label="Rename file" hasArrow>
+                                <IconButton
+                                  aria-label={`Rename ${file.name}`}
+                                  icon={<IoPencilOutline size={13} />}
+                                  size="xs"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setRenamingFilePath(file.name);
+                                    setRenameFileVal(file.name);
+                                  }}
+                                />
+                              </Tooltip>
+                              <Select
+                                size="xs"
+                                w="98px"
+                                flexShrink={0}
+                                bg={itemBg}
+                                aria-label={`Priority for ${file.name}`}
+                                value={file.priority}
+                                onChange={(e) =>
+                                  setFilePrioMut.mutate({
+                                    ids: String(file.index),
+                                    priority: Number(e.target.value) as 0 | 1 | 6 | 7,
+                                  })
+                                }
+                              >
+                                {Object.keys(PRIORITY_LABELS).map((k) => (
+                                  <option key={k} value={k}>
+                                    {PRIORITY_LABELS[Number(k)]}
+                                  </option>
+                                ))}
+                              </Select>
+                            </Flex>
+                          </Flex>
+                        )}
+                        <Flex justifyContent="space-between" fontSize="xs" color={mutedColor} mb={1} className="tabular-nums">
+                          <span>{formatBytes(file.size)}</span>
+                          <span>{Math.round((file.progress || 0) * 100)}%</span>
+                        </Flex>
+                        <Progress
+                          value={(file.progress || 0) * 100}
                           size="xs"
-                          w="104px"
-                          flexShrink={0}
-                          bg={itemBg}
-                          aria-label={`Priority for ${file.name}`}
-                          value={file.priority}
-                          onChange={(e) =>
-                            setFilePrioMut.mutate({
-                              ids: String(file.index),
-                              priority: Number(e.target.value) as 0 | 1 | 6 | 7,
-                            })
-                          }
-                        >
-                          {Object.keys(PRIORITY_LABELS).map((k) => (
-                            <option key={k} value={k}>
-                              {PRIORITY_LABELS[Number(k)]}
-                            </option>
-                          ))}
-                        </Select>
-                      </Flex>
-                      <Flex justifyContent="space-between" fontSize="xs" color={mutedColor} mb={1} className="tabular-nums">
-                        <span>{formatBytes(file.size)}</span>
-                        <span>{Math.round((file.progress || 0) * 100)}%</span>
-                      </Flex>
-                      <Progress
-                        value={(file.progress || 0) * 100}
-                        size="xs"
-                        borderRadius="full"
-                        colorScheme={file.priority === 0 ? "gray" : file.progress >= 1 ? "green" : "blue"}
-                      />
-                    </Box>
-                  ))
+                          borderRadius="full"
+                          colorScheme={file.priority === 0 ? "gray" : file.progress >= 1 ? "green" : "blue"}
+                        />
+                      </Box>
+                    );
+                  })
                 )}
               </>
             )}
@@ -907,28 +1200,81 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
             {(trackers || []).map((tr) => {
               const st = TRACKER_STATUS[tr.status] || { label: "Unknown", scheme: "gray" };
               const isSpecial = tr.url.startsWith("**");
+              const isEditing = editingTrackerUrl === tr.url;
               return (
                 <Box key={tr.url} bg={cardBg} borderRadius="12px" p={3}>
-                  <Flex justifyContent="space-between" alignItems="center" gap={2} mb={1}>
-                    <Flex alignItems="center" gap={2} minW={0}>
-                      <Badge colorScheme={st.scheme} fontSize="10px" borderRadius="6px">
-                        {st.label}
-                      </Badge>
-                      <Text fontSize="xs" fontWeight={600} noOfLines={1} wordBreak="break-all">
-                        {tr.url}
-                      </Text>
-                    </Flex>
-                    {!isSpecial && (
+                  {isEditing ? (
+                    <Flex gap={1.5} alignItems="center" mb={1.5}>
+                      <Input
+                        size="xs"
+                        bg={itemBg}
+                        value={editTrackerVal}
+                        aria-label="Edit tracker URL"
+                        onChange={(e) => setEditTrackerVal(e.target.value)}
+                      />
                       <IconButton
-                        aria-label={`Remove tracker ${tr.url}`}
-                        icon={<IoTrashOutline size={15} />}
+                        aria-label="Save tracker URL"
+                        icon={<IoCheckmarkOutline size={14} />}
+                        size="xs"
+                        colorScheme="blue"
+                        isLoading={editTrackerMut.isLoading}
+                        isDisabled={!editTrackerVal.trim() || editTrackerVal.trim() === tr.url}
+                        onClick={() =>
+                          editTrackerMut.mutate({
+                            origUrl: tr.url,
+                            newUrl: editTrackerVal.trim(),
+                          })
+                        }
+                      />
+                      <IconButton
+                        aria-label="Cancel edit tracker"
+                        icon={<IoClose size={14} />}
                         size="xs"
                         variant="ghost"
-                        colorScheme="red"
-                        onClick={() => removeTrackerMut.mutate(tr.url)}
+                        onClick={() => {
+                          setEditingTrackerUrl(null);
+                          setEditTrackerVal("");
+                        }}
                       />
-                    )}
-                  </Flex>
+                    </Flex>
+                  ) : (
+                    <Flex justifyContent="space-between" alignItems="center" gap={2} mb={1}>
+                      <Flex alignItems="center" gap={2} minW={0}>
+                        <Badge colorScheme={st.scheme} fontSize="10px" borderRadius="6px">
+                          {st.label}
+                        </Badge>
+                        <Text fontSize="xs" fontWeight={600} noOfLines={1} wordBreak="break-all">
+                          {tr.url}
+                        </Text>
+                      </Flex>
+                      {!isSpecial && (
+                        <Flex gap={0.5} flexShrink={0}>
+                          <Tooltip label="Edit tracker URL" hasArrow>
+                            <IconButton
+                              aria-label={`Edit tracker ${tr.url}`}
+                              icon={<IoPencilOutline size={14} />}
+                              size="xs"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingTrackerUrl(tr.url);
+                                setEditTrackerVal(tr.url);
+                              }}
+                            />
+                          </Tooltip>
+                          <Tooltip label="Remove tracker" hasArrow>
+                            <IconButton
+                              aria-label={`Remove tracker ${tr.url}`}
+                              icon={<IoTrashOutline size={15} />}
+                              size="xs"
+                              variant="ghost"
+                              colorScheme="red"
+                              onClick={() => removeTrackerMut.mutate(tr.url)}
+                            />
+                          </Tooltip>
+                        </Flex>
+                      )}
+                    </Flex>
+                  )}
                   <Text fontSize="xs" color={mutedColor} className="tabular-nums">
                     Tier {tr.tier} | Seeds {Math.max(0, tr.num_seeds)} | Peers {Math.max(0, tr.num_peers)}
                   </Text>
@@ -940,6 +1286,43 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
                 </Box>
               );
             })}
+
+            <Box bg={cardBg} borderRadius="14px" p={3} mt={1}>
+              <Text fontSize="xs" fontWeight={600} mb={2}>
+                HTTP Sources (Web Seeds)
+              </Text>
+              {!webSeeds || webSeeds.length === 0 ? (
+                <Text fontSize="xs" color={mutedColor}>
+                  No HTTP web seeds configured.
+                </Text>
+              ) : (
+                <Flex flexDirection="column" gap={1.5}>
+                  {webSeeds.map((ws) => (
+                    <Flex
+                      key={ws.url}
+                      bg={itemBg}
+                      borderRadius="8px"
+                      px={2.5}
+                      py={1.5}
+                      alignItems="center"
+                      justifyContent="space-between"
+                      gap={2}
+                    >
+                      <Text fontSize="xs" wordBreak="break-all" flex={1}>
+                        {ws.url}
+                      </Text>
+                      <IconButton
+                        aria-label={`Copy web seed ${ws.url}`}
+                        icon={<IoCopyOutline size={13} />}
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => copyText(ws.url, "Web Seed URL")}
+                      />
+                    </Flex>
+                  ))}
+                </Flex>
+              )}
+            </Box>
           </Flex>
         )}
 
@@ -989,14 +1372,27 @@ export const TorrentInspector: React.FC<TorrentInspectorProps> = ({
             )}
             {peerList.map(({ key, peer }) => (
               <Box key={key} bg={cardBg} borderRadius="12px" p={3}>
-                <Flex justifyContent="space-between" alignItems="center" mb={1}>
-                  <Text fontSize="xs" fontWeight={600} className="tabular-nums">
+                <Flex justifyContent="space-between" alignItems="center" mb={1} gap={2}>
+                  <Text fontSize="xs" fontWeight={600} className="tabular-nums" flex={1}>
                     {peer.ip}:{peer.port}
                     {peer.country_code ? ` (${peer.country_code.toUpperCase()})` : ""}
                   </Text>
-                  <Text fontSize="xs" color={mutedColor} className="tabular-nums">
-                    {Math.round((peer.progress || 0) * 100)}%
-                  </Text>
+                  <Flex alignItems="center" gap={1.5} flexShrink={0}>
+                    <Text fontSize="xs" color={mutedColor} className="tabular-nums">
+                      {Math.round((peer.progress || 0) * 100)}%
+                    </Text>
+                    <Tooltip label="Ban peer globally" hasArrow>
+                      <IconButton
+                        aria-label={`Ban peer ${peer.ip}:${peer.port}`}
+                        icon={<IoBanOutline size={14} />}
+                        size="xs"
+                        variant="ghost"
+                        colorScheme="red"
+                        isLoading={banPeerMut.isLoading}
+                        onClick={() => banPeerMut.mutate(`${peer.ip}:${peer.port}`)}
+                      />
+                    </Tooltip>
+                  </Flex>
                 </Flex>
                 <Text fontSize="xs" color={mutedColor} noOfLines={1} mb={1}>
                   {peer.client || "Unknown client"}

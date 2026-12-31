@@ -127,7 +127,6 @@ const SearchPlugin = ({ plugin }: { plugin: TorrPlugin }) => {
                 aria-label={`Plugin options for ${plugin.fullName}`}
                 icon={<IoEllipsisVertical size={18} />}
                 variant="ghost"
-                onClick={pluginOptionsDisclosure.onToggle}
               />
             }
             disclosure={pluginOptionsDisclosure}

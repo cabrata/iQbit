@@ -368,8 +368,14 @@ export async function createLocalTorrent(
     `xt=urn:btih:${infoHash}`,
     `dn=${encodeURIComponent(torrentName)}`,
   ];
+  if (totalSize > 0) {
+    magnetParams.push(`xl=${totalSize}`);
+  }
   for (let i = 0; i < cleanTrackers.length; i++) {
     magnetParams.push(`tr=${encodeURIComponent(cleanTrackers[i])}`);
+  }
+  for (let i = 0; i < cleanUrlSeeds.length; i++) {
+    magnetParams.push(`ws=${encodeURIComponent(cleanUrlSeeds[i])}`);
   }
 
   return {

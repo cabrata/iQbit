@@ -7,10 +7,16 @@ import {
   IconButton,
   Progress,
   Text,
+  Tooltip,
   useColorModeValue,
   useDisclosure,
 } from "@chakra-ui/react";
-import { IoEllipsisHorizontal, IoPause, IoPlay } from "react-icons/io5";
+import {
+  IoEllipsisHorizontal,
+  IoPause,
+  IoPlay,
+  IoTrashOutline,
+} from "react-icons/io5";
 import { useMutation } from "react-query";
 import { TorrTorrentInfo } from "../types";
 import stateDictionary, {
@@ -20,7 +26,10 @@ import stateDictionary, {
 import { formatBytes, formatETA, formatSpeed } from "../utils/createETAString";
 import { TorrClient } from "../utils/TorrClient";
 import IosActionSheet from "./ios/IosActionSheet";
-import { TorrentItemActions } from "./TorrentBox";
+import {
+  buildTorrentMenuOptions,
+  TorrentItemActions,
+} from "../utils/buildTorrentMenuOptions";
 
 export interface TorrentCompactRowProps extends TorrentItemActions {
   torrentData: TorrTorrentInfo;
@@ -43,8 +52,12 @@ const TorrentCompactRow = memo(
     onChangeCategory,
     onManageTags,
     onMoveLocation,
+    onSetLimits,
     onCopyMagnet,
+    onCopyHash,
+    onCopyName,
     onExport,
+    onRunAction,
     onSync,
   }: TorrentCompactRowProps) => {
     const hoverBg = useColorModeValue("rgba(0, 122, 255, 0.05)", "rgba(255, 255, 255, 0.05)");
@@ -61,6 +74,26 @@ const TorrentCompactRow = memo(
     const stateMeta = stateDictionary[torrentData.state] || stateDictionary.unknown;
     const etaStr = formatETA(torrentData.eta);
     const torrentWithHash: TorrTorrentInfo = { ...torrentData, hash };
+    const menuOptions = buildTorrentMenuOptions({
+      torrent: torrentWithHash,
+      hash,
+      isPaused,
+      actions: {
+        onInspect,
+        onRename,
+        onDelete,
+        onChangeCategory,
+        onManageTags,
+        onMoveLocation,
+        onSetLimits,
+        onCopyMagnet,
+        onCopyHash,
+        onCopyName,
+        onExport,
+        onRunAction,
+        onSync,
+      },
+    });
 
     const { mutate: togglePause, isLoading: pauseLoading } = useMutation(
       ["compactTogglePause", hash],
@@ -80,6 +113,10 @@ const TorrentCompactRow = memo(
         _hover={{ bg: isActiveInspector || isSelected ? activeBg : hoverBg }}
         transition="background-color 120ms ease"
         className="tabular-nums"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          actionSheet.onOpen();
+        }}
       >
         {onToggleSelect && (
           <Checkbox
@@ -151,6 +188,19 @@ const TorrentCompactRow = memo(
         </Text>
 
         <Flex gap={1} flexShrink={0}>
+          <Tooltip label="Delete torrent" hasArrow>
+            <IconButton
+              aria-label={`Delete ${torrentData.name}`}
+              icon={<IoTrashOutline size={15} />}
+              size="sm"
+              variant="ghost"
+              colorScheme="red"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(torrentWithHash, false);
+              }}
+            />
+          </Tooltip>
           <IconButton
             aria-label={isPaused ? `Resume ${torrentData.name}` : `Pause ${torrentData.name}`}
             icon={isPaused ? <IoPlay size={14} /> : <IoPause size={14} />}
@@ -168,56 +218,9 @@ const TorrentCompactRow = memo(
                 icon={<IoEllipsisHorizontal size={16} />}
                 size="sm"
                 variant="ghost"
-                onClick={actionSheet.onToggle}
               />
             }
-            options={[
-              { label: "Inspect Details", onClick: () => onInspect(torrentWithHash) },
-              {
-                label: "Recheck Files",
-                onClick: () => TorrClient.recheck(hash).then(onSync),
-              },
-              {
-                label: "Reannounce",
-                onClick: () => TorrClient.reannounce(hash).then(onSync),
-              },
-              {
-                label: "Change Category",
-                onClick: () => onChangeCategory(torrentWithHash),
-                dividerBefore: true,
-              },
-              {
-                label: "Manage Tags",
-                onClick: () => onManageTags(torrentWithHash),
-              },
-              {
-                label: "Rename",
-                onClick: () => onRename(torrentWithHash),
-              },
-              {
-                label: "Move Location",
-                onClick: () => onMoveLocation(torrentWithHash),
-              },
-              {
-                label: "Copy Magnet",
-                onClick: () => onCopyMagnet(torrentWithHash),
-                dividerBefore: true,
-              },
-              {
-                label: "Export .torrent",
-                onClick: () => onExport(torrentWithHash),
-              },
-              {
-                label: "Remove Only",
-                onClick: () => onDelete(torrentWithHash, false),
-                dividerBefore: true,
-              },
-              {
-                label: "Delete Files",
-                onClick: () => onDelete(torrentWithHash, true),
-                danger: true,
-              },
-            ]}
+            options={menuOptions}
           />
         </Flex>
       </Flex>

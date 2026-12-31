@@ -10,6 +10,7 @@ import {
   Skeleton,
   Tag,
   Text,
+  Tooltip,
   useColorModeValue,
   useDisclosure,
 } from "@chakra-ui/react";
@@ -21,6 +22,7 @@ import {
   IoPlay,
   IoPricetagsOutline,
   IoServerOutline,
+  IoTrashOutline,
 } from "react-icons/io5";
 import { useMutation } from "react-query";
 import { TorrTorrentInfo } from "../types";
@@ -31,18 +33,12 @@ import stateDictionary, {
 import { formatBytes, formatETA, formatSpeed } from "../utils/createETAString";
 import { TorrClient } from "../utils/TorrClient";
 import IosActionSheet from "./ios/IosActionSheet";
+import {
+  buildTorrentMenuOptions,
+  TorrentItemActions,
+} from "../utils/buildTorrentMenuOptions";
 
-export interface TorrentItemActions {
-  onInspect: (torrent: TorrTorrentInfo) => void;
-  onRename: (torrent: TorrTorrentInfo) => void;
-  onDelete: (torrent: TorrTorrentInfo, deleteFiles: boolean) => void;
-  onChangeCategory: (torrent: TorrTorrentInfo) => void;
-  onManageTags: (torrent: TorrTorrentInfo) => void;
-  onMoveLocation: (torrent: TorrTorrentInfo) => void;
-  onCopyMagnet: (torrent: TorrTorrentInfo) => void;
-  onExport: (torrent: TorrTorrentInfo) => void;
-  onSync: () => void;
-}
+export type { TorrentItemActions };
 
 export interface TorrentBoxProps extends TorrentItemActions {
   torrentData: TorrTorrentInfo;
@@ -67,8 +63,12 @@ const TorrentBox = memo(
     onChangeCategory,
     onManageTags,
     onMoveLocation,
+    onSetLimits,
     onCopyMagnet,
+    onCopyHash,
+    onCopyName,
     onExport,
+    onRunAction,
     onSync,
   }: TorrentBoxProps) => {
     const bg = useColorModeValue("#FFFFFF", "#1C1C1E");
@@ -96,6 +96,26 @@ const TorrentBox = memo(
     );
 
     const torrentWithHash: TorrTorrentInfo = { ...torrentData, hash };
+    const menuOptions = buildTorrentMenuOptions({
+      torrent: torrentWithHash,
+      hash,
+      isPaused,
+      actions: {
+        onInspect,
+        onRename,
+        onDelete,
+        onChangeCategory,
+        onManageTags,
+        onMoveLocation,
+        onSetLimits,
+        onCopyMagnet,
+        onCopyHash,
+        onCopyName,
+        onExport,
+        onRunAction,
+        onSync,
+      },
+    });
 
     return (
       <Box
@@ -105,6 +125,10 @@ const TorrentBox = memo(
         borderRadius="16px"
         p={4}
         className="iqbit-card"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          actionSheet.onOpen();
+        }}
       >
         <Flex alignItems="flex-start" gap={3}>
           {(bulkMode || isSelected) && onToggleSelect && (
@@ -252,6 +276,22 @@ const TorrentBox = memo(
               </Flex>
 
               <Flex alignItems="center" gap={1}>
+                <Tooltip label="Delete torrent" hasArrow>
+                  <IconButton
+                    aria-label={`Delete ${torrentData.name}`}
+                    icon={<IoTrashOutline size={16} />}
+                    size="sm"
+                    minW="40px"
+                    minH="40px"
+                    borderRadius="10px"
+                    variant="ghost"
+                    colorScheme="red"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(torrentWithHash, false);
+                    }}
+                  />
+                </Tooltip>
                 <IosActionSheet
                   disclosure={actionSheet}
                   trigger={
@@ -263,79 +303,9 @@ const TorrentBox = memo(
                       minH="40px"
                       size="sm"
                       borderRadius="10px"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        actionSheet.onToggle();
-                      }}
                     />
                   }
-                  options={[
-                    {
-                      label: "Inspect Details",
-                      onClick: () => onInspect(torrentWithHash),
-                    },
-                    {
-                      label: torrentData.force_start ? "Disable Force Start" : "Force Start",
-                      onClick: () =>
-                        TorrClient.setForceStart(hash, !torrentData.force_start).then(onSync),
-                      checked: Boolean(torrentData.force_start),
-                    },
-                    {
-                      label: "Recheck Files",
-                      onClick: () => TorrClient.recheck(hash).then(onSync),
-                    },
-                    {
-                      label: "Reannounce Trackers",
-                      onClick: () => TorrClient.reannounce(hash).then(onSync),
-                    },
-                    {
-                      label: "Change Category",
-                      onClick: () => onChangeCategory(torrentWithHash),
-                      dividerBefore: true,
-                    },
-                    {
-                      label: "Manage Tags",
-                      onClick: () => onManageTags(torrentWithHash),
-                    },
-                    {
-                      label: "Rename Torrent",
-                      onClick: () => onRename(torrentWithHash),
-                    },
-                    {
-                      label: "Move Location",
-                      onClick: () => onMoveLocation(torrentWithHash),
-                    },
-                    {
-                      label: "Sequential Download",
-                      onClick: () => TorrClient.toggleSequentialDownload(hash).then(onSync),
-                      checked: Boolean(torrentData.seq_dl),
-                      dividerBefore: true,
-                    },
-                    {
-                      label: "First & Last Piece First",
-                      onClick: () => TorrClient.toggleFirstLastPiecePrio(hash).then(onSync),
-                      checked: Boolean(torrentData.f_l_piece_prio),
-                    },
-                    {
-                      label: "Copy Magnet URI",
-                      onClick: () => onCopyMagnet(torrentWithHash),
-                      dividerBefore: true,
-                    },
-                    {
-                      label: "Export .torrent",
-                      onClick: () => onExport(torrentWithHash),
-                    },
-                    {
-                      label: "Remove Torrent Only",
-                      onClick: () => onDelete(torrentWithHash, false),
-                      dividerBefore: true,
-                    },
-                    {
-                      label: "Delete Torrent & Files",
-                      onClick: () => onDelete(torrentWithHash, true),
-                      danger: true,
-                    },
-                  ]}
+                  options={menuOptions}
                 />
 
                 <IconButton

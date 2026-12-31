@@ -129,6 +129,28 @@ export const TorrClient = {
     return await APICall.post("transfer/toggleSpeedLimitsMode");
   },
 
+  setGlobalDownloadLimit: async (limitBytesPerSec: number) => {
+    return await APICall.post(
+      "transfer/setDownloadLimit",
+      toFormBody({ limit: Math.max(0, Math.floor(limitBytesPerSec)) }),
+      { headers: FORM_HEADERS }
+    );
+  },
+
+  setGlobalUploadLimit: async (limitBytesPerSec: number) => {
+    return await APICall.post(
+      "transfer/setUploadLimit",
+      toFormBody({ limit: Math.max(0, Math.floor(limitBytesPerSec)) }),
+      { headers: FORM_HEADERS }
+    );
+  },
+
+  banPeers: async (peers: string) => {
+    return await APICall.post("transfer/banPeers", toFormBody({ peers }), {
+      headers: FORM_HEADERS,
+    });
+  },
+
   resume: async (hashes = "") => postPauseOrResume("start", hashes),
   resumeAll: async () => postPauseOrResume("start", "all"),
   pause: async (hashes = "") => postPauseOrResume("stop", hashes),
@@ -251,6 +273,28 @@ export const TorrClient = {
     return data;
   },
 
+  getTorrentPieceStates: async (hash: string): Promise<number[]> => {
+    const { data } = await APICall.get("torrents/pieceStates", {
+      params: { hash },
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  getTorrentWebSeeds: async (hash: string): Promise<Array<{ url: string }>> => {
+    const { data } = await APICall.get("torrents/webseeds", {
+      params: { hash },
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  renameFile: async (hash: string, oldPath: string, newPath: string) => {
+    return await APICall.post(
+      "torrents/renameFile",
+      toFormBody({ hash, oldPath, newPath }),
+      { headers: FORM_HEADERS }
+    );
+  },
+
   setFilePriority: async (
     hash: string,
     id: number | string,
@@ -282,6 +326,14 @@ export const TorrClient = {
     return await APICall.post(
       "torrents/removeTrackers",
       toFormBody({ hash, urls }),
+      { headers: FORM_HEADERS }
+    );
+  },
+
+  editTracker: async (hash: string, origUrl: string, newUrl: string) => {
+    return await APICall.post(
+      "torrents/editTracker",
+      toFormBody({ hash, origUrl, newUrl }),
       { headers: FORM_HEADERS }
     );
   },
@@ -325,12 +377,10 @@ export const TorrClient = {
       if (opts.category !== undefined) formData.append("category", opts.category);
       if (opts.savepath) formData.append("savepath", opts.savepath);
       if (opts.tags) formData.append("tags", opts.tags);
-      if (opts.paused !== undefined) {
-        formData.append("paused", String(opts.paused));
-        formData.append("stopped", String(opts.paused));
-      }
-      if (opts.stopped !== undefined) {
-        formData.append("stopped", String(opts.stopped));
+      const isStopped = opts.stopped !== undefined ? opts.stopped : opts.paused;
+      if (isStopped !== undefined) {
+        formData.append("paused", String(isStopped));
+        formData.append("stopped", String(isStopped));
       }
       if (opts.autoTMM !== undefined) {
         formData.append("autoTMM", String(opts.autoTMM));
@@ -483,28 +533,39 @@ export const TorrClient = {
 
   // Torrent Creator API (qBittorrent v5.0+ / WebAPI v2.10.4+)
   addTorrentCreatorTask: async (params: TorrCreatorAddTaskParams): Promise<{ taskID?: string }> => {
-    const formData = new FormData();
-    formData.append("sourcePath", params.sourcePath);
-    if (params.torrentFilePath) formData.append("torrentFilePath", params.torrentFilePath);
-    if (params.format) formData.append("format", params.format);
-    if (params.pieceSize !== undefined && params.pieceSize > 0) {
-      formData.append("pieceSize", String(params.pieceSize));
-    }
-    if (params.private !== undefined) formData.append("private", String(params.private));
-    if (params.startSeeding !== undefined) formData.append("startSeeding", String(params.startSeeding));
-    if (params.optimizeAlignment !== undefined) {
-      formData.append("optimizeAlignment", String(params.optimizeAlignment));
-    }
-    if (params.ignoreDotfiles !== undefined) {
-      formData.append("ignoreDotfiles", String(params.ignoreDotfiles));
-    }
-    if (params.comment) formData.append("comment", params.comment);
-    if (params.source) formData.append("source", params.source);
-    if (params.trackers) formData.append("trackers", params.trackers);
-    if (params.urlSeeds) formData.append("urlSeeds", params.urlSeeds);
+    const trackerLines = (params.trackers || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim());
+    while (trackerLines.length > 0 && trackerLines[0] === "") trackerLines.shift();
+    while (trackerLines.length > 0 && trackerLines[trackerLines.length - 1] === "") trackerLines.pop();
+    const trackersPipe = trackerLines.join("|");
 
-    const { data } = await APICall.post("torrentcreator/addTask", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
+    const urlSeedsPipe = (params.urlSeeds || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("|");
+
+    const body = toFormBody({
+      sourcePath: params.sourcePath,
+      torrentFilePath: params.torrentFilePath || undefined,
+      format: params.format || undefined,
+      pieceSize:
+        params.pieceSize !== undefined && params.pieceSize > 0
+          ? params.pieceSize
+          : undefined,
+      private: params.private,
+      startSeeding: params.startSeeding,
+      optimizeAlignment: params.optimizeAlignment,
+      ignoreDotfiles: params.ignoreDotfiles,
+      comment: params.comment || undefined,
+      source: params.source || undefined,
+      trackers: trackersPipe || undefined,
+      urlSeeds: urlSeedsPipe || undefined,
+    });
+
+    const { data } = await APICall.post("torrentcreator/addTask", body, {
+      headers: FORM_HEADERS,
     });
     return data;
   },
